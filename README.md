@@ -350,10 +350,11 @@ terastallization` in `poke-engine-py`, then pip install the wheel); without it, 
 questions fall through to retrieval.
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -e ./api
+python -m venv .venv && .venv/bin/pip install -e './api[dev]'
 # point DATABASE_URL in .env at your Postgres, then:
 .venv/bin/python api/ingest.py crystal_battle pokeapi
 .venv/bin/uvicorn --app-dir api main:app --port 8000
+.venv/bin/pytest tests          # routing only: no GPU or Ollama, a few seconds
 .venv/bin/python -m eval.run_eval
 ```
 

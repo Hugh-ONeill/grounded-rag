@@ -1,0 +1,109 @@
+"""Routing tests that need no GPU or Ollama.
+
+The gold questions and their frozen paraphrases decide which path a question takes:
+a deterministic tool, or hybrid retrieval. Hybrid retrieval is stubbed here, so these
+tests exercise only `route()` and `tools.py` and run in seconds. The tools still read
+Postgres (usage rankings, provenance docs), so a reachable database is required.
+
+Two directions:
+  - tool questions (an expect_source naming `tool#...`) and their paraphrases must
+    reach that tool;
+  - every other single-turn question and paraphrase must fall through to retrieval,
+    or reach a tool whose passages still carry the gold source (the counters tool
+    cites the chaos usage doc it read). A tool answering without it is a hijack.
+
+Follow-up items are skipped: condensing them needs the LLM.
+Run:  .venv/bin/pytest tests
+"""
+import asyncio
+import sys
+from pathlib import Path
+from typing import Any
+
+import psycopg
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "api"))
+sys.path.insert(0, str(ROOT))
+
+import router  # noqa: E402
+from config import settings  # noqa: E402
+from eval.run_eval import _src_hit  # noqa: E402
+
+STUB_SOURCE = "retrieval#stub"
+
+
+# ============================================================
+# GOLD SET
+# ============================================================
+
+def _cases() -> tuple[list[Any], list[Any]]:
+    gold = yaml.safe_load((ROOT / "eval/questions.yaml").read_text())
+    paras = {e["question"]: e["paraphrases"]
+             for e in yaml.safe_load((ROOT / "eval/paraphrases.yaml").read_text())}
+    tool_cases: list[Any] = []
+    rag_cases: list[Any] = []
+    for item in gold:
+        if item.get("history"):
+            continue
+        want = item.get("expect_source", "")
+        wants = want if isinstance(want, list) else [want]
+        is_tool = any(w.startswith("tool#") for w in wants)
+        for i, q in enumerate([item["question"], *paras.get(item["question"], [])]):
+            case = pytest.param(item, q, id=f"{q[:60]}{'' if i == 0 else ' [para]'}")
+            (tool_cases if is_tool else rag_cases).append(case)
+    return tool_cases, rag_cases
+
+
+TOOL_CASES, RAG_CASES = _cases()
+
+
+# ============================================================
+# FIXTURES
+# ============================================================
+
+@pytest.fixture(scope="session", autouse=True)
+def _need_postgres() -> None:
+    try:
+        with psycopg.connect(settings.database_url, connect_timeout=3) as conn:
+            conn.execute("SELECT 1 FROM chunks LIMIT 1")
+    except Exception as e:
+        pytest.skip(f"Postgres with an ingested corpus is required: {e}")
+
+
+@pytest.fixture(autouse=True)
+def _stub_retrieval(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace hybrid retrieval with one passage that clears the refusal gate,
+    so the scoped usage-stats branch returns it rather than falling through."""
+    async def fake(question: str, corpus: str | None = None,
+                   allow_monotype: bool = False) -> list[dict[str, Any]]:
+        return [{"corpus": corpus or "any", "source": STUB_SOURCE, "title": "stub",
+                 "content": "", "similarity": 1.0, "kw_rank": 1.0, "rerank_score": 1.0}]
+    monkeypatch.setattr(router, "retrieve_hybrid", fake)
+
+
+def _route(question: str) -> list[dict[str, Any]]:
+    return asyncio.run(router.route(question))
+
+
+# ============================================================
+# TESTS
+# ============================================================
+
+@pytest.mark.parametrize(("item", "question"), TOOL_CASES)
+def test_tool_question_reaches_its_tool(item: dict[str, Any], question: str) -> None:
+    passages = _route(question)
+    assert _src_hit(item, passages), \
+        f"expected {item['expect_source']}, got {[p['source'] for p in passages][:4]}"
+
+
+@pytest.mark.parametrize(("item", "question"), RAG_CASES)
+def test_retrieval_question_is_not_hijacked(item: dict[str, Any], question: str) -> None:
+    passages = _route(question)
+    sources = [p["source"] for p in passages]
+    if STUB_SOURCE in sources:
+        return
+    assert _src_hit(item, passages), \
+        f"a tool answered without {item.get('expect_source')}: {sources[:4]}"

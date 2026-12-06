@@ -15,3 +15,6 @@ dependencies = [
     "pyyaml>=6.0",            # eval gold questions
     "sentence-transformers>=3.0",  # cross-encoder reranker (pulls torch)
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]  # tests/: routing checks, no GPU
