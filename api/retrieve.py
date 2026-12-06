@@ -27,23 +27,36 @@ _TSV = ("(setweight(to_tsvector('english', coalesce(title,'')), 'A') || "
 # keyed by allow_monotype: OU queries use a df table computed WITHOUT the monotype
 # chunks, so a niche format's docs never shift the ceiling or term rarity for the
 # default (see _NOT_MONO). Both entries are built lazily on first use.
-_df_cache: dict[bool, tuple[dict[str, int], int]] = {}
+# Each entry also stores the table fingerprint it was computed at (see _table_version),
+# so a running API rebuilds it after a re-ingest instead of keeping stale rarities.
+_df_cache: dict[bool, tuple[tuple[int, int], dict[str, int], int]] = {}
 KW_TERMS = 4       # search at most the N rarest question terms
 KW_MAX_DF = 0.05   # ignore terms in >5% of DOCUMENTS: "move" matches 900 titles.
                    # (Of documents, not of the max lexeme frequency: popular entity
                    # names appear in every teammate list and must stay searchable.)
 
 
+def _table_version(conn) -> tuple[int, int]:
+    """(row count, max id): any ingest changes it. An ingest swaps a corpus by deleting
+    and reinserting, so new rows always get new ids; the count catches a pure delete.
+    About 1 ms."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*), coalesce(max(id), 0) FROM chunks")
+        return cur.fetchone()
+
+
 def _lexeme_df(conn, allow_monotype: bool = True) -> tuple[dict[str, int], int]:
-    if allow_monotype not in _df_cache:
+    version = _table_version(conn)
+    cached = _df_cache.get(allow_monotype)
+    if cached is None or cached[0] != version:
         filt = "" if allow_monotype else "WHERE strpos(source, 'gen9monotype') = 0"
         with conn.cursor() as cur:
             cur.execute(f"SELECT word, ndoc FROM ts_stat($$SELECT {_TSV} FROM chunks {filt}$$)")
             df = {w: n for w, n in cur.fetchall()}
             cur.execute(f"SELECT count(*) FROM chunks {filt}")
             doc_count = cur.fetchone()[0]
-        _df_cache[allow_monotype] = (df, doc_count)
-    return _df_cache[allow_monotype]
+        cached = _df_cache[allow_monotype] = (version, df, doc_count)
+    return cached[1], cached[2]
 
 
 def _rare_terms(conn, question: str, allow_monotype: bool = True) -> list[str]:
