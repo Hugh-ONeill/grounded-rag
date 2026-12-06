@@ -103,7 +103,11 @@ def load():
 
         types = " / ".join(t for _, t in sorted(p_types.get(pid, [])))
         genus = species_genus.get(sid, "")
-        lines = [f"{name} ({types}-type Pokemon)." + (f" {genus}." if genus else "") + f" National dex number {sid}."]
+        # a sentence, not a fragment: "Snorlax (Normal-type Pokemon). Sleeping Pokémon."
+        # embedded too tersely for "which Pokemon is known as the Sleeping Pokemon?" or
+        # "what type is Scizor?" to find it once the embedder got its task prefixes
+        lines = [f"{name} is a {types}-type Pokemon"
+                 + (f", known as the {genus}" if genus else "") + f". National dex number {sid}."]
 
         stats = p_stats.get(pid, {})
         if stats:
