@@ -67,10 +67,13 @@ def init_schema():
                 cur.execute(f"ALTER TABLE chunks ADD COLUMN {col} {decl}")
         # ANN index for fast cosine search. ivfflat needs data first; create after first ingest
         # or use hnsw (better recall, no training):
-        cur.execute("""
-            CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw
-            ON chunks USING hnsw (embedding vector_cosine_ops)
-        """)
+        # pgvector's HNSW indexes at most 2,000 dims; a wider embedder (qwen3-embedding:8b
+        # is 4,096) runs on exact search instead, which is fine for evaluating it
+        if settings.embed_dim <= 2000:
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw
+                ON chunks USING hnsw (embedding vector_cosine_ops)
+            """)
         cur.execute("CREATE INDEX IF NOT EXISTS chunks_corpus ON chunks (corpus)")
         # weighted full-text index for the hybrid keyword leg (titles weigh most:
         # named entities like "Sitrus Berry" should match a doc's title, not its body)
