@@ -355,6 +355,7 @@ questions fall through to retrieval.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e './api[dev]'
+# or the exact pinned set the eval numbers came from (see the header of api/requirements.lock)
 # point DATABASE_URL in .env at your Postgres, then:
 .venv/bin/python api/ingest.py crystal_battle pokeapi
 .venv/bin/uvicorn --app-dir api main:app --port 8000
