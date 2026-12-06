@@ -1,0 +1,130 @@
+# Multi-step gold questions: answers that need more than one lookup. Scored by
+# eval/run_multistep.py as their own report, NOT part of run_eval or the pre-push gate:
+# the single-pass router cannot chain lookups or count, so most of these are expected
+# to fail today. They are the yardstick for the MCP server and the router-vs-agent
+# comparison (see the TODO "MCP server + eval gaps").
+#
+#   category : two_hop      — the second lookup depends on the first answer
+#              count_filter — a whole-dex count or multi-condition filter
+#   expect   : list of groups; every group must match, any string within a group
+#              may (case-insensitive substring of the answer)
+#
+# Ground truth was computed 2026-12-06 from the same data the tools read: PokeAPI CSVs
+# (types, base stats, abilities, weights) and crystal-battle's gen9ou_chaos.json (usage,
+# teammates, moves, Tera, checks and counters). The two_hop answers depend on that month's
+# usage snapshot; re-derive them when the chaos data is refreshed.
+# count_filter questions count default forms only (no Megas, regional or other alternate
+# forms), and say so, because the PokeAPI form entries change every count.
+
+# ---- Two-hop ----
+- question: "Is the most used Pokemon in Gen 9 OU weak to Water?"
+  category: two_hop
+  # Great Tusk (32.9%), Ground/Fighting: Water is 2x
+  expect: [["Great Tusk"], ["weak", "super effective", "2x"]]
+
+- question: "Does Kingambit's most common teammate in Gen 9 OU outspeed Garchomp?"
+  category: two_hop
+  # Great Tusk (39.7% of Kingambit teams), base 87 vs Garchomp 102
+  expect: [["Great Tusk"], ["no", "slower", "does not", "doesn't"]]
+
+- question: "Is Kingambit's top statistical counter in Gen 9 OU faster than Kingambit?"
+  category: two_hop
+  # Dondozo (79.7%), base 35 vs Kingambit 50
+  expect: [["Dondozo"], ["no", "slower", "is not", "isn't"]]
+
+- question: "Which of Great Tusk's two most common moves hits Gholdengo super effectively?"
+  category: two_hop
+  # Rapid Spin (Normal, 0x on Ghost) and Headlong Rush (Ground, 2x on Steel/Ghost)
+  expect: [["Headlong Rush"]]
+
+- question: "Is Gholdengo's most common Tera type weak to Steel-type moves?"
+  category: two_hop
+  # Tera Fairy (35.9%); Steel is 2x on Fairy
+  expect: [["Fairy"], ["yes", "weak", "super effective"]]
+
+- question: "How effective is Dragapult's most common move against Kingambit?"
+  category: two_hop
+  # U-turn (73.7%), Bug: 2x on Dark, 0.5x on Steel -> neutral
+  expect: [["U-turn"], ["neutral", "1x", "normal effectiveness", "regular"]]
+
+- question: "Does Garchomp's most common move hit Gholdengo super effectively?"
+  category: two_hop
+  # Earthquake (95.8%), Ground 2x on Steel/Ghost (Gholdengo's Air Balloon, 44%, is a bonus caveat)
+  expect: [["Earthquake"], ["yes", "super effective", "2x"]]
+
+- question: "What is the base Speed of the second most used Pokemon in Gen 9 OU?"
+  category: two_hop
+  # Kingambit (22.5%), base Speed 50
+  expect: [["Kingambit"], ["50"]]
+
+- question: "Is the third most used Pokemon in Gen 9 OU faster than the most used one?"
+  category: two_hop
+  # Gholdengo (84) vs Great Tusk (87)
+  expect: [["Gholdengo"], ["Great Tusk"], ["no", "slower", "is not", "isn't"]]
+
+- question: "Does Iron Valiant's top statistical counter in Gen 9 OU resist Moonblast?"
+  category: two_hop
+  # Comfey (86.1%), pure Fairy: Fairy on Fairy is neutral
+  expect: [["Comfey"], ["no", "neutral", "does not", "doesn't"]]
+
+- question: "Is Make It Rain effective against Gholdengo's top statistical counter in Gen 9 OU?"
+  category: two_hop
+  # Iron Moth (81.4%), Fire/Poison: Steel is 0.5x
+  expect: [["Iron Moth"], ["not very", "resist", "0.5", "half"]]
+
+# ---- Count / filter ----
+- question: "How many Ghost-type Pokemon have a base Speed over 100, not counting Megas or alternate forms?"
+  category: count_filter
+  # Blacephalon, Dragapult, Drakloak, Flutter Mane, Froslass, Gengar, Marshadow, Mismagius, Spectrier
+  expect: [["9", "nine"]]
+
+- question: "Which Pokemon are Steel/Flying dual types, not counting alternate forms?"
+  category: count_filter
+  expect: [["Celesteela"], ["Corviknight"], ["Skarmory"]]
+
+- question: "How many Water-type Pokemon have a base Special Attack above 120, not counting Megas or alternate forms?"
+  category: count_filter
+  # Inteleon, Iron Bundle, Keldeo, Kyogre, Palkia, Primarina, Volcanion, Walking Wake
+  expect: [["8", "eight"]]
+
+- question: "How many Fairy-type Pokemon have a base HP of 100 or more, not counting alternate forms?"
+  category: count_filter
+  # Aromatisse, Azumarill, Jigglypuff, Scream Tail, Wigglytuff, Xerneas
+  expect: [["6", "six"]]
+
+- question: "Which Fire-type Pokemon have both base Attack and base Speed over 100, not counting Megas or alternate forms?"
+  category: count_filter
+  expect: [["Blacephalon"], ["Cinderace"], ["Infernape"]]
+
+- question: "How many Electric-type Pokemon can have the ability Levitate, not counting alternate forms?"
+  category: count_filter
+  # Eelektrik, Eelektross, Rotom, Tynamo, Vikavolt
+  expect: [["5", "five"]]
+
+- question: "Which Ice-type Pokemon have a base Defense of 120 or higher, not counting Megas or alternate forms?"
+  category: count_filter
+  expect: [["Avalugg"], ["Cloyster"], ["Glastrier"]]
+
+- question: "How many Bug-type Pokemon have a base Speed of 120 or more, not counting alternate forms?"
+  category: count_filter
+  # Accelgor, Ninjask, Pheromosa, Ribombee
+  expect: [["4", "four"]]
+
+- question: "Which Pokemon are Poison/Dark dual types, not counting regional or alternate forms?"
+  category: count_filter
+  expect: [["Drapion"], ["Overqwil"], ["Skuntank"], ["Stunky"]]
+
+- question: "How many Psychic-type Pokemon have a base Special Defense of 130 or more, not counting Megas or alternate forms?"
+  category: count_filter
+  # Cosmoem, Hoopa, Latias, Lugia, Uxie
+  expect: [["5", "five"]]
+
+- question: "How many Rock-type Pokemon have a base Speed of 100 or more, not counting Megas or alternate forms?"
+  category: count_filter
+  # Aerodactyl, Archeops, Iron Boulder, Lycanroc, Nihilego, Terrakion
+  expect: [["6", "six"]]
+
+- question: "How many Ground-type Pokemon have a base HP of 110 or more, not counting regional or alternate forms?"
+  category: count_filter
+  # Clodsire, Excadrill, Gastrodon, Great Tusk, Mamoswine, Rhyperior, Ting-Lu, Ursaluna, Whiscash
+  expect: [["9", "nine"]]
