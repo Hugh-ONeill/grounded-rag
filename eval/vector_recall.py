@@ -97,7 +97,9 @@ async def main() -> None:
             rows.append({"kind": kind, "question": q, "of": item["question"],
                          "gold": item["expect_source"], "family": _corpus_of(item),
                          "rank": _rank(item, passages),
-                         "top1": passages[0]["source"] if passages else None})
+                         "top1": passages[0]["source"] if passages else None,
+                         "top8": [{"id": p["id"], "source": p["source"]}
+                                  for p in passages[:TOP_K]]})
 
     print(f"Vector leg only (k={POOL}), gold source rank:")
     for kind in ("canonical", "paraphrase"):
