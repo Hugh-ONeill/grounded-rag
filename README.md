@@ -301,11 +301,20 @@ makes the drift visible before the eval breaks.
 The retrieval row above scores the final top 8, after keyword fusion, the reranker and title
 anchoring, so it cannot see how good the embedder is on its own. `python -m eval.vector_recall`
 asks the vector leg alone where the gold source ranks, over the 59 retrieval questions that
-reach it and their 150 paraphrases. With `nomic-embed-text` the gold source is in the vector
-leg's 60 candidates 88.0% of the time and in its top 8 70.8% (MRR 0.525); the misses are
-mostly usage-stats questions where a general page ("Priority", "Held item") outranks the
-species' usage doc, which the keyword leg and reranker then recover. This is the baseline for
-comparing embedding models.
+reach it and their 150 paraphrases. It drove three changes:
+
+| `nomic-embed-text` | In 60 candidates | In top 8 | MRR |
+|--------------------|------------------|----------|-----|
+| raw text, `ef_search` 60 | 88.0% | 70.8% | 0.525 |
+| + `search_document:` / `search_query:` task prefixes, sentence-form pokedex line | 94.7% | 82.8% | 0.619 |
+| + `ef_search` 200 (matches exact search) | 100.0% | 82.8% | 0.627 |
+
+The prefixes alone lost the "Sleeping Pokemon" paraphrases: the pokedex identity line was a
+fragment ("Snorlax (Normal-type Pokemon). Sleeping Pokémon.") that embedded too tersely, and
+rewriting it as a sentence fixed that. At `ef_search` 60 the HNSW index's misses depended on
+the order the graph was built in, so two indexes with identical rows disagreed in the full
+eval; 200 removes that for under a millisecond per query. The full eval stayed at 100%
+throughout. This table is the baseline for comparing other embedding models.
 
 ## Corpora
 
