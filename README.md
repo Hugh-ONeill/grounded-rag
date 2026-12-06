@@ -315,8 +315,11 @@ fragment ("Snorlax (Normal-type Pokemon). Sleeping Pokémon.") that embedded too
 rewriting it as a sentence fixed that. At `ef_search` 60 the HNSW index's misses depended on
 the order the graph was built in, so two indexes with identical rows disagreed in the full
 eval; 200 removes that for under a millisecond per query. The full eval stayed at 100%
-throughout. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, ties nomic on the
-top 8 here and trails on MRR, so nomic stays. This table is the baseline for other candidates.
+throughout. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, is statistically
+tied with nomic here: each finds 12 top-8 golds the other misses, and the MRR gap (+0.027 to
+nomic) sits well inside its 95% interval (±0.067, paraphrases grouped with their question).
+The corpus phrasing and gold labels were tuned against nomic over months, so a tie is if
+anything generous to nomic. This table is the baseline for other candidates.
 
 The gold set above has one known blind spot: every question is answered by one routing pass.
 [eval/multistep.yaml](eval/multistep.yaml) holds 11 two-hop questions ("does Kingambit's most
