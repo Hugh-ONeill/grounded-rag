@@ -236,7 +236,10 @@ def _find_names(question: str, names, limit: int = 3) -> list[str]:
     (prefers "marowak-alola" over "marowak"; "unknown" must not match Unown)."""
     q = question.lower()
     # tolerate possessives with or without the apostrophe ("garchomps earthquake")
-    hits = [n for n in names if re.search(rf"\b{re.escape(n)}(?:['\u2019]s|s)?\b", q)]
+    # the substring test is a necessary condition for the regex and ~100x cheaper;
+    # running the regex for every one of ~2k names cost ~0.1 s per question
+    hits = [n for n in names
+            if n in q and re.search(rf"\b{re.escape(n)}(?:['\u2019]s|s)?\b", q)]
     hits.sort(key=len, reverse=True)
     out = []
     for h in hits:
