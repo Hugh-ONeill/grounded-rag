@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     pokeapi_path: str = ""
     bulbapedia_cache: str = "~/.cache/grounded-rag/bulbapedia"
     smogon_cache: str = "~/.cache/grounded-rag/smogon"
+    # Showdown team validator used by the team generator (node script); the team
+    # tools degrade to unvalidated output when it or node is missing
+    team_validator: str = "~/Developer/grimoire/team-tools/validate_teams.js"
 
     ollama_host: str = "http://localhost:11434"
     embed_model: str = "nomic-embed-text"
