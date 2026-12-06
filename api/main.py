@@ -1,11 +1,16 @@
 """FastAPI app: /health, /ask (streaming, cited). Wiring is done; tune the behavior."""
+import asyncio
 import json
-from typing import Literal
+from typing import Any, Literal
 
+import httpx
+import psycopg
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
+
+from config import settings
 
 from retrieve import passes_threshold
 from router import route, find_entity_names
@@ -35,9 +40,51 @@ class AskRequest(BaseModel):
     history: list[Turn] = []
 
 
+def _check_db() -> dict[str, Any]:
+    """Postgres answers and holds chunks. An empty table is a failure: /ask would refuse
+    everything while looking healthy."""
+    with psycopg.connect(settings.database_url, connect_timeout=3) as conn:
+        rows = conn.execute(
+            "SELECT corpus, count(*) FROM chunks GROUP BY corpus ORDER BY corpus"
+        ).fetchall()
+    corpora = {name: n for name, n in rows}
+    total = sum(corpora.values())
+    return {"ok": total > 0, "chunks": total, "corpora": corpora}
+
+
+async def _check_ollama() -> dict[str, Any]:
+    """Ollama answers and has both configured models pulled."""
+    async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=3) as client:
+        r = await client.get("/api/tags")
+        r.raise_for_status()
+    have = {m["name"] for m in r.json().get("models", [])}
+    # Ollama lists untagged pulls as "name:latest"
+    want = [settings.embed_model, settings.llm_model]
+    missing = [m for m in want if m not in have and f"{m}:latest" not in have]
+    return {"ok": not missing, "missing_models": missing}
+
+
+async def _run_check(fn: Any, *, sync: bool) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(fn) if sync else await fn()
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
 @app.get("/health")
-def health():
-    return {"ok": True}
+async def health() -> JSONResponse:
+    """Readiness: 200 only when Postgres has chunks and Ollama has both models.
+
+    It used to return ok unconditionally, which hid a Postgres outage while every
+    /retrieve returned 500.
+    """
+    db, ollama = await asyncio.gather(
+        _run_check(_check_db, sync=True), _run_check(_check_ollama, sync=False)
+    )
+    ok = db["ok"] and ollama["ok"]
+    return JSONResponse(
+        {"ok": ok, "postgres": db, "ollama": ollama}, status_code=200 if ok else 503
+    )
 
 
 @app.post("/retrieve")
