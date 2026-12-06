@@ -298,6 +298,15 @@ on a miss in any row; a local pre-push hook runs it before every publish. A comp
 margins against the configured thresholds; the bands moved with every corpus growth, and this
 makes the drift visible before the eval breaks.
 
+The retrieval row above scores the final top 8, after keyword fusion, the reranker and title
+anchoring, so it cannot see how good the embedder is on its own. `python -m eval.vector_recall`
+asks the vector leg alone where the gold source ranks, over the 59 retrieval questions that
+reach it and their 150 paraphrases. With `nomic-embed-text` the gold source is in the vector
+leg's 60 candidates 88.0% of the time and in its top 8 70.8% (MRR 0.525); the misses are
+mostly usage-stats questions where a general page ("Priority", "Held item") outranks the
+species' usage doc, which the keyword leg and reranker then recover. This is the baseline for
+comparing embedding models.
+
 ## Corpora
 
 The engine is corpus-agnostic via a small [`CorpusLoader`](api/corpora/base.py) interface,
