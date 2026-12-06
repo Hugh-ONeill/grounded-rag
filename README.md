@@ -316,6 +316,15 @@ the order the graph was built in, so two indexes with identical rows disagreed i
 eval; 200 removes that for under a millisecond per query. The full eval stayed at 100%
 throughout. This table is the baseline for comparing other embedding models.
 
+The gold set above has one known blind spot: every question is answered by one routing pass.
+[eval/multistep.yaml](eval/multistep.yaml) holds 11 two-hop questions ("does Kingambit's most
+common teammate outspeed Garchomp?" needs the teammate, then the speed check) and 12
+count/filter questions ("how many Ghost types have base Speed over 100?"), with answers
+computed from the same PokeAPI and usage data the tools read. `python -m eval.run_multistep`
+scores them separately from the gate. Today's router scores 0/11 and 0/12: it answers the
+first hop or refuses, and it counts only the handful of passages it retrieved. That is the
+baseline for the planned typed-tool (MCP) front door.
+
 ## Corpora
 
 The engine is corpus-agnostic via a small [`CorpusLoader`](api/corpora/base.py) interface,
