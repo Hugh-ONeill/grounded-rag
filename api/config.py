@@ -15,6 +15,10 @@ class Settings(BaseSettings):
 
     ollama_host: str = "http://localhost:11434"
     embed_model: str = "nomic-embed-text"
+    # Task prefixes the embedder was trained with, prepended on each side (see
+    # embeddings.py). Changing the document prefix needs a re-ingest.
+    embed_doc_prefix: str = ""
+    embed_query_prefix: str = ""
     llm_model: str = "gemma4:26b-a4b-it-q4_K_M"
 
     database_url: str = "postgresql://rag:rag@localhost:5432/rag"

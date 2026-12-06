@@ -14,7 +14,7 @@ import asyncio
 import sys
 from config import settings
 from db import init_schema, replace_corpus, stored_embeddings
-from embeddings import embed, embed_key
+from embeddings import embed_documents, embed_key
 from corpora import load_corpus
 from corpora.base import SECTION_BREAK
 
@@ -60,7 +60,7 @@ async def ingest_corpus(name: str) -> int:
     BATCH = 256
     for i in range(0, len(todo), BATCH):
         batch = todo[i:i + BATCH]
-        vecs = await embed([piece for _, piece in batch])
+        vecs = await embed_documents([piece for _, piece in batch])
         vectors.update(zip((k for k, _ in batch), vecs))
         print(f"[ingest]   embedded {min(i + BATCH, len(todo))}/{len(todo)}", flush=True)
 

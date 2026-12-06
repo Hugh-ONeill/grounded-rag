@@ -1,4 +1,10 @@
-"""Embedding client — talks to local Ollama, batched via /api/embed."""
+"""Embedding client — talks to local Ollama, batched via /api/embed.
+
+Documents and queries go through separate entry points because retrieval-trained
+embedders expect different task prefixes on each side (nomic-embed-text:
+"search_document: " / "search_query: "). Ollama passes text through as given and
+adds no prefix itself.
+"""
 import hashlib
 
 import httpx
@@ -7,8 +13,7 @@ from config import settings
 BATCH = 64  # texts per request; Ollama handles the rest
 
 
-async def embed(texts: list[str]) -> list[list[float]]:
-    """Embed a batch of texts with the local embedding model."""
+async def _embed_raw(texts: list[str]) -> list[list[float]]:
     out: list[list[float]] = []
     async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=300) as client:
         for i in range(0, len(texts), BATCH):
@@ -21,12 +26,19 @@ async def embed(texts: list[str]) -> list[list[float]]:
     return out
 
 
-async def embed_one(text: str) -> list[float]:
-    return (await embed([text]))[0]
+async def embed_documents(texts: list[str]) -> list[list[float]]:
+    """Embed corpus chunks (ingest side)."""
+    return await _embed_raw([settings.embed_doc_prefix + t for t in texts])
+
+
+async def embed_query(text: str) -> list[float]:
+    """Embed one search question (retrieval side)."""
+    return (await _embed_raw([settings.embed_query_prefix + text]))[0]
 
 
 def embed_key(text: str) -> str:
-    """Identity of a stored vector: the model plus the exact text sent to embed().
-    If embed() ever transforms its input (a task prefix), fold that into this key,
-    or ingest will keep reusing vectors made from the old input."""
-    return hashlib.sha256(f"{settings.embed_model}\0{text}".encode()).hexdigest()
+    """Identity of a stored vector: the model plus the exact input embed_documents()
+    sends, prefix included, so changing either re-embeds instead of reusing a vector
+    made from the old input."""
+    raw = settings.embed_doc_prefix + text
+    return hashlib.sha256(f"{settings.embed_model}\0{raw}".encode()).hexdigest()

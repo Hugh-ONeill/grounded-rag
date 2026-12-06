@@ -9,7 +9,7 @@ gives the refusal gate a signal that stays comparable as the corpus grows.
 import asyncio
 import re
 from db import pooled
-from embeddings import embed_one
+from embeddings import embed_query
 from config import settings
 
 POOL = 60  # candidates per leg before fusion; entity families (a species'
@@ -108,7 +108,7 @@ async def retrieve(question: str, k: int | None = None, corpus: str | None = Non
                    allow_monotype: bool = True) -> list[dict]:
     """Vector leg: top-k chunks by cosine similarity."""
     k = k or settings.top_k
-    qvec = await embed_one(question)
+    qvec = await embed_query(question)
     conds, params = [], [qvec]
     if corpus:
         conds.append("corpus = %s")
