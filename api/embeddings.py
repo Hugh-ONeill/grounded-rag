@@ -1,4 +1,6 @@
 """Embedding client — talks to local Ollama, batched via /api/embed."""
+import hashlib
+
 import httpx
 from config import settings
 
@@ -21,3 +23,10 @@ async def embed(texts: list[str]) -> list[list[float]]:
 
 async def embed_one(text: str) -> list[float]:
     return (await embed([text]))[0]
+
+
+def embed_key(text: str) -> str:
+    """Identity of a stored vector: the model plus the exact text sent to embed().
+    If embed() ever transforms its input (a task prefix), fold that into this key,
+    or ingest will keep reusing vectors made from the old input."""
+    return hashlib.sha256(f"{settings.embed_model}\0{text}".encode()).hexdigest()

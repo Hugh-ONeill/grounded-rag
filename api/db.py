@@ -1,4 +1,6 @@
 """Postgres + pgvector storage. This boilerplate is done; the schema is the interesting bit."""
+from typing import Any
+
 import psycopg
 from psycopg.types.json import Json
 from pgvector.psycopg import register_vector
@@ -26,8 +28,22 @@ def init_schema():
                 embedding   vector({settings.embed_dim})
             )
         """)
-        # migrate pre-multi-corpus tables in place
-        cur.execute("ALTER TABLE chunks ADD COLUMN IF NOT EXISTS corpus TEXT NOT NULL DEFAULT 'default'")
+        # Migrations. ALTER TABLE takes an exclusive lock even when IF NOT EXISTS makes
+        # it a no-op, and while it waits every API read queues behind it, so only run
+        # the ones whose column is actually missing.
+        cur.execute("SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'chunks'")
+        have = {r[0] for r in cur.fetchall()}
+        migrations = {
+            # pre-multi-corpus tables
+            "corpus": "TEXT NOT NULL DEFAULT 'default'",
+            # hash of (embedding model, embedded text): a re-ingest reuses the stored
+            # vector of any chunk whose key is unchanged instead of embedding it again
+            "embed_key": "TEXT",
+        }
+        for col, decl in migrations.items():
+            if col not in have:
+                cur.execute(f"ALTER TABLE chunks ADD COLUMN {col} {decl}")
         # ANN index for fast cosine search. ivfflat needs data first; create after first ingest
         # or use hnsw (better recall, no training):
         cur.execute("""
@@ -46,12 +62,31 @@ def init_schema():
         conn.commit()
 
 
-def insert_chunks(corpus, rows):
-    """rows: iterable of (source, title, content, metadata_dict, embedding_list)."""
+def stored_embeddings(corpus: str) -> dict[str, Any]:
+    """embed_key -> stored vector for one corpus. Rows from before embed_key existed
+    have none and are simply re-embedded."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT embed_key, embedding FROM chunks WHERE corpus = %s AND embed_key IS NOT NULL",
+            (corpus,),
+        ).fetchall()
+    return dict(rows)
+
+
+def replace_corpus(corpus: str, rows: list[tuple[str, str, str, dict, Any, str]]) -> None:
+    """Swap one corpus's chunks in a single transaction.
+
+    rows: (source, title, content, metadata, embedding, embed_key). Everything is
+    embedded before this runs, so a crash or Ollama failure mid-ingest leaves the old
+    corpus intact, and readers see either the old chunks or the new ones, never a
+    half-built set.
+    """
     with connect() as conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM chunks WHERE corpus = %s", (corpus,))
         cur.executemany(
-            "INSERT INTO chunks (corpus, source, title, content, metadata, embedding) VALUES (%s,%s,%s,%s,%s,%s)",
-            [(corpus, s, t, c, Json(m), e) for s, t, c, m, e in rows],
+            "INSERT INTO chunks (corpus, source, title, content, metadata, embedding, embed_key) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            [(corpus, s, t, c, Json(m), e, k) for s, t, c, m, e, k in rows],
         )
         conn.commit()
 

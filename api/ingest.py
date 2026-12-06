@@ -3,7 +3,9 @@
 Run from the repo root, naming the corpora to (re)build:
   python api/ingest.py crystal_battle pokeapi
 With no arguments it ingests the CORPUS from .env. Each named corpus is replaced
-in place; other corpora in the table are untouched.
+in one transaction once all its embeddings are ready; other corpora are untouched.
+Chunks whose text and embedding model are unchanged reuse their stored vectors, so a
+re-ingest only embeds what changed.
 
 Chunking is intentionally simple (char window + overlap). Improving it (semantic / structural
 chunking) is a documented enhancement — note your choice in the README.
@@ -11,8 +13,8 @@ chunking) is a documented enhancement — note your choice in the README.
 import asyncio
 import sys
 from config import settings
-from db import init_schema, clear, insert_chunks
-from embeddings import embed
+from db import init_schema, replace_corpus, stored_embeddings
+from embeddings import embed, embed_key
 from corpora import load_corpus
 from corpora.base import SECTION_BREAK
 
@@ -36,42 +38,36 @@ def chunk_text(text: str, size: int, overlap: int):
 
 
 async def ingest_corpus(name: str) -> int:
+    """Rebuild one corpus. Unchanged chunks keep their stored vectors (see embed_key);
+    only new or edited text is embedded. The swap into the table is one transaction."""
     print(f"[ingest] corpus={name}")
-    clear(name)
-
     docs = list(load_corpus(name))   # each: {source, title, content, metadata}
     print(f"[ingest] {len(docs)} documents")
 
-    BATCH = 256
-    pending_meta, pending_text = [], []
-    total = 0
-
-    async def flush():
-        if not pending_text:
-            return
-        vecs = await embed(pending_text)
-        insert_chunks(
-            name,
-            ((m["source"], m["title"], m["content"], m.get("metadata", {}), v)
-             for m, v in zip(pending_meta, vecs)),
-        )
-        pending_meta.clear()
-        pending_text.clear()
-
+    chunks: list[tuple[dict, str, str]] = []   # (doc, piece, embed_key)
     for d in docs:
         for n, piece in enumerate(chunk_text(d["content"], settings.chunk_size,
                                              settings.chunk_overlap)):
             if n:  # continuation chunks keep their provenance: a mid-analysis
                    # window otherwise carries no hint of what document it is
                 piece = f"{d['title']} (continued): {piece}"
-            pending_meta.append({**d, "content": piece})
-            pending_text.append(piece)
-            total += 1
-            if len(pending_text) >= BATCH:
-                await flush()
-    await flush()
-    print(f"[ingest] done: {total} chunks indexed for {name}")
-    return total
+            chunks.append((d, piece, embed_key(piece)))
+
+    vectors = stored_embeddings(name)
+    todo = list({k: piece for _, piece, k in chunks if k not in vectors}.items())
+    print(f"[ingest] {len(chunks)} chunks: {len(chunks) - len(todo)} reuse a stored "
+          f"vector, {len(todo)} to embed")
+    BATCH = 256
+    for i in range(0, len(todo), BATCH):
+        batch = todo[i:i + BATCH]
+        vecs = await embed([piece for _, piece in batch])
+        vectors.update(zip((k for k, _ in batch), vecs))
+        print(f"[ingest]   embedded {min(i + BATCH, len(todo))}/{len(todo)}", flush=True)
+
+    replace_corpus(name, [(d["source"], d["title"], piece, d.get("metadata", {}), vectors[k], k)
+                          for d, piece, k in chunks])
+    print(f"[ingest] done: {len(chunks)} chunks indexed for {name}")
+    return len(chunks)
 
 
 async def main(names: list[str]):

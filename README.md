@@ -303,6 +303,10 @@ makes the drift visible before the eval breaks.
 The engine is corpus-agnostic via a small [`CorpusLoader`](api/corpora/base.py) interface,
 and the index is multi-corpus: every chunk carries a corpus tag, ingest rebuilds one corpus
 at a time, and retrieval (and the `/ask` API) can optionally scope to a single corpus.
+A rebuild embeds everything first and swaps the corpus in one transaction, so a failed
+ingest leaves the old one serving. Each chunk stores a hash of its embedding model and
+text, and a re-ingest only embeds chunks whose hash changed (crystal_battle: 12.9 s cold,
+0.6 s unchanged). A running API notices the swap and rebuilds its term-rarity table.
 Shipped adapters:
 
 - **`markdown_dir`**: point it at any folder of `.md` / `.txt` files.
