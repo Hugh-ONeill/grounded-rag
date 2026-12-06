@@ -10,6 +10,10 @@ Measures, over a set of gold questions:
   - ungrounded entities  : known Pokemon/move names the answer mentions that appear in
                            NO retrieved passage — knowledge leakage the keyword proxy
                            can't see (the model decorating answers from world knowledge)
+  - citation validity    : every [n] marker in a generated answer points at a passage that
+                           was actually supplied, and every non-refusal answer carries at
+                           least one. Checks the markers exist and resolve, not that the
+                           cited passage supports the claim
   - paraphrase hit-rate  : frozen rewordings of each gold question (eval/paraphrases.yaml,
                            see gen_paraphrases.py) must land on the same expect_source, or
                            still be refused for no-answer originals — phrasing robustness,
@@ -80,6 +84,21 @@ def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
+# "[1]", "[2, 3]" and "[1][4]" are all citation markers the prompt can produce
+_CITE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+
+
+def _citation_problem(answer: str, n_passages: int) -> str | None:
+    """Why this answer's citations are invalid, or None when they are fine."""
+    cited = [int(n) for group in _CITE.findall(answer) for n in group.split(",")]
+    if not cited:
+        return "no citation"
+    bad = sorted({n for n in cited if not 1 <= n <= n_passages})
+    if bad:
+        return f"cites {bad} but only {n_passages} passage(s) were supplied"
+    return None
+
+
 async def _full_answer(q, passages):
     return "".join([tok async for tok in answer_stream(q, passages)])
 
@@ -97,6 +116,7 @@ async def main():
 
     hits = faith = faith_total = refuse_ok = refuse_total = refuse_gate = 0
     answerable = fu_hits = fu_total = leaks = para_hits = para_total = 0
+    cite_ok = cite_total = 0
 
     for item in questions:
         q = item["question"]
@@ -147,6 +167,14 @@ async def main():
         if kws:
             faith_total += 1
             raw_ans = await _full_answer(q, passages)
+            # a refusal has nothing to cite; everything else must cite real passages
+            if "don't know" not in raw_ans.lower():
+                cite_total += 1
+                problem = _citation_problem(raw_ans, len(passages))
+                if problem is None:
+                    cite_ok += 1
+                else:
+                    print(f"  citation miss: {item['question']!r}: {problem}")
             if all(k.lower() in raw_ans.lower() for k in kws):
                 faith += 1
             else:
@@ -178,6 +206,7 @@ async def main():
     print(f"| Follow-up hit-rate (condense → retrieve) | {pct(fu_hits, fu_total)} ({fu_hits}/{fu_total}) |")
     print(f"| Paraphrase hit-rate | {pct(para_hits, para_total)} ({para_hits}/{para_total}) |")
     print(f"| Answer faithfulness | {pct(faith, faith_total)} ({faith}/{faith_total}) |")
+    print(f"| Citation validity | {pct(cite_ok, cite_total)} ({cite_ok}/{cite_total}) |")
     print(f"| Refusal precision (no-answer) | {pct(refuse_ok, refuse_total)} ({refuse_ok}/{refuse_total}: "
           f"{refuse_gate} gate, {refuse_ok - refuse_gate} generator) |")
     print(f"| Ungrounded entity mentions | {leaks} (over {faith_total} generated answers) |")

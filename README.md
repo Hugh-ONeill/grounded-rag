@@ -271,6 +271,7 @@ paraphrases of the whole set), the current build scores:
 | Follow-up hit-rate (condense → retrieve) | 100% (6/6) |
 | Paraphrase hit-rate | 100% (237/237) |
 | Answer faithfulness | 100% (92/92) |
+| Citation validity | 100% (92/92) |
 | Refusal precision (no-answer) | 100% (5/5: 4 gate, 1 generator) |
 | Ungrounded entity mentions | 0 (over 92 generated answers) |
 
@@ -285,7 +286,10 @@ expected term and still be decorated with world knowledge. Paraphrase hit-rate s
 Gemma rewordings of each gold question ([eval/paraphrases.yaml](eval/paraphrases.yaml),
 entity names guarded verbatim) against the same expected source, because retrieval bugs have
 repeatedly hidden behind the one phrasing the gold set happened to use; paraphrases of
-unanswerable questions must still be refused. Retrieval and refusal on
+unanswerable questions must still be refused. Citation validity checks that every `[n]`
+marker in a generated answer points at a passage that was supplied, and that every
+non-refusal answer cites at least one; it does not check that the cited passage supports
+the claim. Retrieval and refusal on
 single-turn questions are deterministic; generation and condensation are temperature-sampled,
 so faithfulness moves between 95% and 100% across runs.
 Gold questions live in [eval/questions.yaml](eval/questions.yaml). The harness exits nonzero
