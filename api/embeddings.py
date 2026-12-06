@@ -22,7 +22,9 @@ async def _embed_raw(texts: list[str]) -> list[list[float]]:
                 json={"model": settings.embed_model, "input": texts[i:i + BATCH]},
             )
             r.raise_for_status()
-            out.extend(r.json()["embeddings"])
+            # some models' JSON carries an exact zero as an int ("0"), and pgvector
+            # refuses a list that mixes int and float
+            out.extend([float(x) for x in v] for v in r.json()["embeddings"])
     return out
 
 
