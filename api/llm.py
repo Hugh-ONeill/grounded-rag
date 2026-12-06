@@ -23,6 +23,12 @@ from a competitive analysis or usage data, name the format and generation (like 
 in your first sentence; each passage states its format."""
 
 
+# Greedy decoding with a fixed seed. Grounded answers should not vary between runs,
+# and the eval's faithfulness row otherwise wobbles with sampling noise, which hides
+# real regressions when comparing retrieval changes.
+_OPTIONS: dict[str, int] = {"temperature": 0, "seed": 0}
+
+
 CONDENSE_SYSTEM = """You rewrite follow-up questions to be self-contained. Given a conversation
 and a follow-up question, resolve pronouns and references ("it", "that move", "what about X")
 from the conversation and output ONE standalone question meaning the same thing. Keep the
@@ -57,6 +63,7 @@ async def condense_question(question: str, history: list[dict]) -> str:
         "system": CONDENSE_SYSTEM,
         "stream": False,
         "think": False,  # short factual rewrite; thinking mode is 10x slower for the same output
+        "options": _OPTIONS,
     }
     try:
         async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=60) as client:
@@ -93,6 +100,7 @@ async def answer_stream(question: str, passages: list[dict]):
         "system": SYSTEM,
         "stream": True,
         "think": False,  # JSON-ish factual answers don't need thinking mode; keeps it fast
+        "options": _OPTIONS,
     }
     async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=None) as client:
         async with client.stream("POST", "/api/generate", json=payload) as r:

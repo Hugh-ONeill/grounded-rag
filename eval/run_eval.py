@@ -23,10 +23,9 @@ Run:  python -m eval.run_eval
 Then paste the printed table into the README's Evaluation section.
 Exits nonzero on any miss in the strict signals: retrieval, follow-up, and paraphrase
 (deterministic routing) plus refusal and ungrounded-entity leaks (generation-touched, but
-each miss is a hard grounding failure worth stopping for). Faithfulness is a
-temperature-sampled keyword proxy that wobbles run to run, so it gates on a band
-(FAITHFULNESS_FLOOR, 95-100%) rather than a flat 100%. Reread the printed miss lines
-before treating any dip as a regression.
+each miss is a hard grounding failure worth stopping for), and faithfulness and citation
+validity. Generation decodes at temperature 0 with a fixed seed (see api/llm.py), so the
+generation-side rows no longer wobble with sampling and every row gates at a flat 100%.
 """
 import asyncio
 import re
@@ -38,11 +37,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from retrieve import passes_threshold
 from router import route, find_entity_names   # noqa: E402
 from llm import answer_stream, condense_question    # noqa: E402
-
-# Faithfulness (does the answer contain the expected keywords) is a temperature-sampled
-# proxy: a lone wording-driven miss is sampling noise, not a regression, so the gate accepts
-# this documented band instead of demanding a flat 100%. Everything else stays strict.
-FAITHFULNESS_FLOOR = 0.95
 
 
 # A match must end on a segment boundary. The substring rule exists so
@@ -211,14 +205,9 @@ async def main():
           f"{refuse_gate} gate, {refuse_ok - refuse_gate} generator) |")
     print(f"| Ungrounded entity mentions | {leaks} (over {faith_total} generated answers) |")
 
-    faith_ratio = faith / faith_total if faith_total else 1.0
-    if faith_total and faith < faith_total and faith_ratio >= FAITHFULNESS_FLOOR:
-        print(f"\nfaithfulness {faith}/{faith_total} ({100*faith_ratio:.0f}%) is within the "
-              f"accepted {int(FAITHFULNESS_FLOOR*100)}-100% band (temperature-sampled wobble); "
-              f"gate passes. Check the miss lines above if this is unexpected.")
-
     if (hits < answerable or fu_hits < fu_total or refuse_ok < refuse_total
-            or leaks or para_hits < para_total or faith_ratio < FAITHFULNESS_FLOOR):
+            or leaks or para_hits < para_total or faith < faith_total
+            or cite_ok < cite_total):
         sys.exit(1)
 
 
