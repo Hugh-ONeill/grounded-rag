@@ -33,8 +33,11 @@ def pooled() -> AbstractContextManager[psycopg.Connection]:
 
 def init_schema():
     """Create the extension + chunks table. Idempotent."""
+    # the extension first, on a plain connection: connect() registers the vector type,
+    # which fails on a fresh database where the extension does not exist yet
+    with psycopg.connect(settings.database_url) as conn:
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
     with connect() as conn, conn.cursor() as cur:
-        cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
         cur.execute(f"""
             CREATE TABLE IF NOT EXISTS chunks (
                 id          BIGSERIAL PRIMARY KEY,
