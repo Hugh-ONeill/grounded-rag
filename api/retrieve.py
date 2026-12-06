@@ -8,7 +8,7 @@ gives the refusal gate a signal that stays comparable as the corpus grows.
 """
 import asyncio
 import re
-from db import connect
+from db import pooled
 from embeddings import embed_one
 from config import settings
 
@@ -70,6 +70,11 @@ def _rare_terms(conn, question: str, allow_monotype: bool = True) -> list[str]:
     return rare[:KW_TERMS]
 
 
+def _question_rare_terms(question: str, allow_monotype: bool = True) -> list[str]:
+    with pooled() as conn:
+        return _rare_terms(conn, question, allow_monotype)
+
+
 # Accent variants for phrase search: corpus text spells "Pokémon" accented while
 # questions type "pokemon", and the tsvector is not unaccented, so the two are
 # different lexemes. Unaccent-at-ingest is the durable fix if this map grows.
@@ -112,7 +117,11 @@ async def retrieve(question: str, k: int | None = None, corpus: str | None = Non
         conds.append(_NOT_MONO)
     where = ("WHERE " + " AND ".join(conds)) if conds else ""
     params += [qvec, k]
-    with connect() as conn, conn.cursor() as cur:
+    return await asyncio.to_thread(_vector_query, where, params, k)
+
+
+def _vector_query(where: str, params: list, k: int) -> list[dict]:
+    with pooled() as conn, conn.cursor() as cur:
         # pgvector's hnsw.ef_search defaults to 40 and caps the candidate list, so a
         # LIMIT above it silently returns fewer rows: the POOL=60 hybrid leg was only
         # ever getting 40, and every downstream knob (RRF, reranker, anchoring) was
@@ -140,14 +149,16 @@ async def retrieve(question: str, k: int | None = None, corpus: str | None = Non
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
-def _keyword_leg(question: str, k: int, corpus: str | None, allow_monotype: bool = True) -> list[dict]:
+def _keyword_leg(question: str, k: int, corpus: str | None, allow_monotype: bool = True,
+                 terms: list[str] | None = None) -> list[dict]:
     """Keyword leg: top-k chunks by weighted full-text rank over the question's
     rarest terms (OR-semantics: comparisons name several entities, and no doc
     contains them all). Only rare terms are searched (df ceiling), which is the
     IDF that Postgres ts_rank lacks; with common terms excluded, repetition
     flooding is gone and no length normalization is needed."""
-    with connect() as conn:
-        terms = _rare_terms(conn, question, allow_monotype)
+    with pooled() as conn:
+        if terms is None:
+            terms = _rare_terms(conn, question, allow_monotype)
         if terms:
             tsq = " | ".join(terms)
             tsq_expr = "to_tsquery('english', %s)"
@@ -189,8 +200,13 @@ async def retrieve_hybrid(question: str, k: int | None = None, corpus: str | Non
     "what does a Choice Scarf do"). OU is the default; the router opens the gate only
     when the question names monotype or a single-type team."""
     k = k or settings.top_k
-    vec = await retrieve(question, k=POOL, corpus=corpus, allow_monotype=allow_monotype)
-    kw = _keyword_leg(question, POOL, corpus, allow_monotype=allow_monotype)
+    # the question's rare terms feed both the keyword leg and title anchoring below
+    rare = await asyncio.to_thread(_question_rare_terms, question, allow_monotype)
+    # the legs are independent: embed + vector search runs while the keyword search does
+    vec, kw = await asyncio.gather(
+        retrieve(question, k=POOL, corpus=corpus, allow_monotype=allow_monotype),
+        asyncio.to_thread(_keyword_leg, question, POOL, corpus, allow_monotype, rare),
+    )
 
     fused: dict[int, dict] = {}
     for rank, p in enumerate(vec):
@@ -211,8 +227,6 @@ async def retrieve_hybrid(question: str, k: int | None = None, corpus: str | Non
     # § Mechanics" outranks Kingambit's own stats for "what priority move does
     # kingambit carry"), so passages whose title carries one of the question's
     # rare terms get a bonus it cannot see
-    with connect() as conn:
-        rare = _rare_terms(conn, question, allow_monotype)
     if rare:
         # ordering prior only: the boost must NOT touch rerank_score, which the
         # refusal gate reads ("Point Card" must not open the gate for a question

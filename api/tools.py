@@ -226,9 +226,9 @@ def _usage_rankings(fmt: str = "gen9ou") -> list[tuple[str, float]]:
     """(name, usage%) pairs parsed from the synthetic usage-rankings document —
     the top-30 meta filter for tools that would otherwise list 900 Pokemon."""
     try:
-        from db import connect
+        from db import pooled
         import re as _re
-        with connect() as conn, conn.cursor() as cur:
+        with pooled() as conn, conn.cursor() as cur:
             cur.execute("SELECT content FROM chunks WHERE source = %s ORDER BY id",
                         (f"{fmt}_chaos#usage_rankings",))
             text = "\n".join(r[0] for r in cur.fetchall())
@@ -1261,8 +1261,8 @@ def _corpus_docs(sources: list[str]) -> list[dict]:
     a damage calc's provenance is the pokedex and move docs behind its inputs."""
     out = []
     try:
-        from db import connect
-        with connect() as conn, conn.cursor() as cur:
+        from db import pooled
+        with pooled() as conn, conn.cursor() as cur:
             for src in sources:
                 cur.execute(
                     "SELECT corpus, source, title, content FROM chunks WHERE source = %s "
@@ -1338,9 +1338,9 @@ def _ability_immunity(mon: dict, move_type: str) -> dict | None:
     sole = len(set(mon.get("abilities", []))) == 1
     observed = None
     try:
-        from db import connect
+        from db import pooled
         import re as _re
-        with connect() as conn, conn.cursor() as cur:
+        with pooled() as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT content FROM chunks WHERE corpus='crystal_battle' AND source LIKE %s LIMIT 1",
                 (f"%chaos#{mon['name']}",))

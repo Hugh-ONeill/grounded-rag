@@ -1,7 +1,10 @@
 """Postgres + pgvector storage. This boilerplate is done; the schema is the interesting bit."""
+import atexit
+from contextlib import AbstractContextManager
 from typing import Any
 
 import psycopg
+from psycopg_pool import ConnectionPool
 from psycopg.types.json import Json
 from pgvector.psycopg import register_vector
 from config import settings
@@ -11,6 +14,21 @@ def connect():
     conn = psycopg.connect(settings.database_url)
     register_vector(conn)
     return conn
+
+
+_pool: ConnectionPool | None = None
+
+
+def pooled() -> AbstractContextManager[psycopg.Connection]:
+    """A connection from the shared pool, for the per-question hot path (retrieval,
+    tool lookups). Commits on exit and goes back to the pool. Ingest and one-off
+    scripts keep using connect()."""
+    global _pool
+    if _pool is None:
+        _pool = ConnectionPool(settings.database_url, min_size=1, max_size=8,
+                               configure=register_vector, open=True)
+        atexit.register(_pool.close)
+    return _pool.connection()
 
 
 def init_schema():
