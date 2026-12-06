@@ -16,9 +16,12 @@ class Settings(BaseSettings):
     ollama_host: str = "http://localhost:11434"
     embed_model: str = "nomic-embed-text"
     # Task prefixes the embedder was trained with, prepended on each side (see
-    # embeddings.py). Changing the document prefix needs a re-ingest.
-    embed_doc_prefix: str = ""
-    embed_query_prefix: str = ""
+    # embeddings.py). Changing the document prefix needs a re-ingest. nomic's own
+    # prefixes, measured with eval/vector_recall.py: recall@60 88.0% -> 97.6%,
+    # recall@8 70.8% -> 82.8%, MRR 0.525 -> 0.630 (with the sentence-form pokedex
+    # identity line); full eval unchanged at 100%.
+    embed_doc_prefix: str = "search_document: "
+    embed_query_prefix: str = "search_query: "
     llm_model: str = "gemma4:26b-a4b-it-q4_K_M"
 
     database_url: str = "postgresql://rag:rag@localhost:5432/rag"
@@ -32,6 +35,9 @@ class Settings(BaseSettings):
     # 0.67-0.84, off-topic up to 0.65 (topically-adjacent chunks creep up as the
     # corpus grows; the margin narrowed from ~0.10 to ~0.02). A score-based gate
     # (reranker) is the durable fix -- see roadmap.
+    # NOTE: tuned before the embedder had task prefixes. Prefixed similarities run
+    # higher (no-answer top-1 reached 0.698), so this fallback is stale; re-fit it
+    # with eval/band_report.py before running with use_reranker=False.
     min_similarity: float = 0.66
     # Second gate signal: weighted keyword rank of the best passage. Entity-named
     # questions ("Is a Sitrus Berry better...") measure >=0.32 via title matches;
@@ -53,6 +59,10 @@ class Settings(BaseSettings):
     # question's rare (IDF-selected) terms: entity-titled docs must outrank
     # generic definitional prose about the question's other nouns.
     title_anchor_boost: float = 0.35
+
+    # HNSW search breadth for the vector leg (pgvector hnsw.ef_search; raised to the
+    # LIMIT when that is larger). See the comment in retrieve._vector_query.
+    hnsw_ef_search: int = 200
 
     # nomic-embed-text is 768-dim. Change if you swap embedding models.
     embed_dim: int = 768
