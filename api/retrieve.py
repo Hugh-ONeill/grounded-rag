@@ -7,7 +7,10 @@ reads (question, passage) together, which both improves top-k precision and
 gives the refusal gate a signal that stays comparable as the corpus grows.
 """
 import asyncio
+import math
 import re
+from typing import Any
+from collections.abc import Callable
 from db import pooled
 from embeddings import embed_query
 from config import settings
@@ -237,7 +240,7 @@ async def retrieve_hybrid(question: str, k: int | None = None, corpus: str | Non
         def anchored(p):
             title = (p.get("title") or p.get("source") or "").lower()
             bonus = settings.title_anchor_boost if any(t in title for t in rare) else 0.0
-            return p.get("rerank_score", 0.0) + bonus
+            return _order_key(p) + bonus
         reranked.sort(key=anchored, reverse=True)
     # diversity: entities now own many documents (pokedex, learnset, usage stats,
     # several Bulbapedia sections), and top-k stuffed with one page's chunks
@@ -255,30 +258,67 @@ async def retrieve_hybrid(question: str, k: int | None = None, corpus: str | Non
     return (picked + overflow)[:k]
 
 
-_reranker = None
+_rerankers: dict[tuple[str, str], Any] = {}
+
+# Qwen3-Reranker's training prompt, from its model card (instruction left at the default)
+_QWEN3_Q = ('<|im_start|>system\nJudge whether the Document meets the requirements based on the '
+            'Query and the Instruct provided. Note that the answer can only be "yes" or "no".'
+            '<|im_end|>\n<|im_start|>user\n<Instruct>: Given a web search query, retrieve '
+            'relevant passages that answer the query\n<Query>: {}\n')
+_QWEN3_D = '<Document>: {}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
+_RERANK_TEMPLATES: dict[str, tuple[Callable[[str], str], Callable[[str], str]]] = {
+    "plain": (lambda q: q, lambda d: d),
+    "qwen3": (_QWEN3_Q.format, _QWEN3_D.format),
+}
 
 
-def _get_reranker():
-    global _reranker
-    if _reranker is None:
+def _get_reranker(model: str, dtype: str) -> Any:
+    if (model, dtype) not in _rerankers:
         from sentence_transformers import CrossEncoder  # heavy import, deferred
-        _reranker = CrossEncoder(settings.rerank_model)
-    return _reranker
+        import torch
+        torch_dtype = {"float32": torch.float32, "float16": torch.float16,
+                       "bfloat16": torch.bfloat16}[dtype]
+        _rerankers[(model, dtype)] = CrossEncoder(model, model_kwargs={"torch_dtype": torch_dtype})
+    return _rerankers[(model, dtype)]
+
+
+def _score(model: str, template: str, dtype: str, question: str,
+           passages: list[dict]) -> list[float]:
+    """Sigmoid relevance (0-1) of each passage to the question under one cross-encoder."""
+    import torch
+    fmt_q, fmt_d = _RERANK_TEMPLATES[template]
+    logits = _get_reranker(model, dtype).predict(
+        [(fmt_q(question), fmt_d(p["content"])) for p in passages],
+        # raw logits; sigmoid below for a stable 0-1 scale. Explicit Identity, not
+        # None: None means "the model's own default", which is Identity for MiniLM
+        # but Sigmoid for Qwen3-Reranker, and a second sigmoid squashed its scores
+        # into 0.5-0.73.
+        activation_fn=torch.nn.Identity(),
+    )
+    return [1 / (1 + math.exp(-float(s))) for s in logits]
 
 
 def rerank(question: str, passages: list[dict]) -> list[dict]:
     """Rescore (question, passage) pairs with the cross-encoder and reorder.
-    Attaches rerank_score (sigmoid, 0-1) to each passage."""
+    Attaches rerank_score (0-1, the refusal gate's signal) to each passage. With
+    rerank_order_model set, a second cross-encoder's score (order_score) decides the
+    order instead, while rerank_score still comes from rerank_model."""
     if not passages:
         return passages
-    scores = _get_reranker().predict(
-        [(question, p["content"]) for p in passages],
-        activation_fn=None,  # raw logits; sigmoid below for a stable 0-1 scale
-    )
-    import math
-    for p, s in zip(passages, scores):
-        p["rerank_score"] = 1 / (1 + math.exp(-float(s)))
-    return sorted(passages, key=lambda p: p["rerank_score"], reverse=True)
+    gate = _score(settings.rerank_model, settings.rerank_template, settings.rerank_dtype,
+                  question, passages)
+    for p, s in zip(passages, gate):
+        p["rerank_score"] = s
+    if settings.rerank_order_model:
+        order = _score(settings.rerank_order_model, settings.rerank_order_template,
+                       settings.rerank_order_dtype, question, passages)
+        for p, s in zip(passages, order):
+            p["order_score"] = s
+    return sorted(passages, key=_order_key, reverse=True)
+
+
+def _order_key(p: dict) -> float:
+    return p.get("order_score", p.get("rerank_score", 0.0))
 
 
 def passes_threshold(passages: list[dict]) -> bool:

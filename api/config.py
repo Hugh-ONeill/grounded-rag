@@ -50,6 +50,21 @@ class Settings(BaseSettings):
     # corpus grows, unlike raw cosine bands (see README).
     use_reranker: bool = True
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    # Input format the reranker was trained on: "plain" (question, passage) for
+    # classic cross-encoders, "qwen3" for Qwen3-Reranker's chat-style yes/no prompt
+    # (seq-cls conversions such as tomaarsen/Qwen3-Reranker-0.6B-seq-cls).
+    rerank_template: str = "plain"
+    # Weights dtype for the reranker. float32 for MiniLM (its gate bands were measured
+    # there); float16 for Qwen3-Reranker-0.6B, which is ~14x faster on the R9700 than
+    # float32 (0.72 s vs 10 s per 60 candidates) with logits within 0.03.
+    rerank_dtype: str = "float32"
+    # Optional second cross-encoder that only ORDERS passages; the gate keeps reading
+    # rerank_model's score. For rerankers whose scores can't separate answerable from
+    # no-answer questions (Qwen3-Reranker: a no-answer follow-up scored 0.963, inside
+    # its 0.917-1.0 answerable band) but rank better. "" = off.
+    rerank_order_model: str = ""
+    rerank_order_template: str = "plain"
+    rerank_order_dtype: str = "float32"
     # Measured over the gold set: answerable questions bottom out at 0.099
     # (telegraphic stat text scores low even when it directly answers), off-topic
     # tops at 0.059. MiniLM chosen over bge-reranker-v2-m3, whose off-topic floor
