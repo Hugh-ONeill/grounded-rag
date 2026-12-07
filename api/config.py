@@ -54,10 +54,13 @@ class Settings(BaseSettings):
     # classic cross-encoders, "qwen3" for Qwen3-Reranker's chat-style yes/no prompt
     # (seq-cls conversions such as tomaarsen/Qwen3-Reranker-0.6B-seq-cls).
     rerank_template: str = "plain"
-    # Weights dtype for the reranker. float32 for MiniLM (its gate bands were measured
-    # there); float16 for Qwen3-Reranker-0.6B, which is ~14x faster on the R9700 than
-    # float32 (0.72 s vs 10 s per 60 candidates) with logits within 0.03.
-    rerank_dtype: str = "float32"
+    # Weights dtype for the reranker. float16: fp32 GEMMs at MiniLM's small shapes run at
+    # ~2 TFLOPS on the R9700 (big ones reach 15), so fp32 reranking cost ~250 ms per
+    # question. fp16 takes ~25 ms; over 40 real gold-question candidate sets its scores
+    # moved at most 0.0024 (logit 0.016) with no top-8 or top-1 change, far inside the
+    # gate margins (bands unchanged). bf16 is as fast but moved scores 0.032 and changed
+    # 5 top-8 sets. Measured 2026-12-07. Qwen3-Reranker is ~14x faster in fp16 too.
+    rerank_dtype: str = "float16"
     # Optional second cross-encoder that only ORDERS passages; the gate keeps reading
     # rerank_model's score. For rerankers whose scores can't separate answerable from
     # no-answer questions (Qwen3-Reranker: a no-answer follow-up scored 0.963, inside
