@@ -78,6 +78,13 @@ class Settings(BaseSettings):
     # generic definitional prose about the question's other nouns.
     title_anchor_boost: float = 0.35
 
+    # Multi-step questions (two-hop, whole-dex counts) go to the tool-calling agent
+    # (agent.py) instead of the single routing pass. Shape is decided by router.needs_agent
+    # (regexes, free) and then, when this is on, by a one-word LLM classification
+    # (~180 ms): the regexes caught 42 of 67 unseen rewordings, the classifier 65.
+    multistep_agent: bool = True
+    multistep_classifier: bool = True
+
     # HNSW search breadth for the vector leg (pgvector hnsw.ef_search; raised to the
     # LIMIT when that is larger). 1000 is pgvector's maximum and the smallest value
     # whose top 8 matched exact search on every eval question; see the comment in

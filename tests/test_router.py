@@ -33,6 +33,8 @@ from config import settings  # noqa: E402
 from eval.run_eval import _src_hit  # noqa: E402
 
 STUB_SOURCE = "retrieval#stub"
+# these tests need no Ollama: shape detection is the regexes only (needs_agent)
+settings.multistep_classifier = False
 
 
 # ============================================================
@@ -107,3 +109,19 @@ def test_retrieval_question_is_not_hijacked(item: dict[str, Any], question: str)
         return
     assert _src_hit(item, passages), \
         f"a tool answered without {item.get('expect_source')}: {sources[:4]}"
+
+
+# ---- Multi-step shape rules (router.needs_agent) ----
+
+def test_multistep_originals_are_detected() -> None:
+    items = yaml.safe_load((ROOT / "eval/multistep.yaml").read_text())
+    assert [it["question"] for it in items if not router.needs_agent(it["question"])] == []
+
+
+def test_single_step_gold_stays_on_the_router() -> None:
+    """A false positive hands a question the router answers to the agent."""
+    qs = [it["question"] for it in yaml.safe_load((ROOT / "eval/questions.yaml").read_text())]
+    for e in yaml.safe_load((ROOT / "eval/paraphrases.yaml").read_text()):
+        qs += e["paraphrases"]
+    qs += [it["question"] for it in yaml.safe_load((ROOT / "eval/unnamed.yaml").read_text())]
+    assert [q for q in qs if router.needs_agent(q)] == []

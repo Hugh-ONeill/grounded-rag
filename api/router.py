@@ -5,8 +5,13 @@ when they positively identify the entities involved (real Pokemon names, real
 type names), so a miss falls through to retrieval instead of a wrong tool call.
 The LLM stays the narrator, never the dispatcher.
 """
+import json
 import re
+
+import httpx
+
 import tools
+from config import settings
 from names import resolve_names
 from retrieve import retrieve_hybrid, passes_threshold
 
@@ -286,12 +291,88 @@ def find_entity_names(text: str, limit: int = 4) -> dict:
             "moves": _find_names(text, tools.known_moves(), limit)}
 
 
+# ---- Multi-step shapes: questions one routing pass cannot answer ----
+# A DERIVED entity: named by its usage rank or matchup role, so finding out who it is
+# takes a lookup of its own ("the most used Pokemon", "Kingambit's top counter").
+_DERIVED = re.compile(
+    r"\b(?:(?:second|third|fourth|fifth|2nd|3rd|4th|5th)[- ])?(?:most|least)[- ]"
+    r"(?:used|common|commonly|popular|frequent|frequently)\b"
+    r"|\b(?:top|best|biggest|main|number one|#1)\b[^?.,]{0,24}\b(?:counter|check|teammate|partner)s?\b"
+    r"|\btwo most\b", re.I)
+# ...followed by a question ABOUT that entity that needs a second lookup
+_SECOND_HOP = re.compile(
+    r"\bweak(?:ness)?\b|\bresists?\b|\bresisted\b|\bimmune\b|\bsuper[- ]effective(?:ly)?\b"
+    r"|\beffective(?:ly)?\b|\bneutral\b|\boutspeeds?\b|\bfaster\b|\bslower\b|\boutruns?\b"
+    r"|\bbase (?:speed|attack|defense|hp|special|stat)", re.I)
+# Counting or filtering the whole Pokedex: retrieval returns eight passages, not a census
+_COUNT = re.compile(r"\bhow many\b[^?]*\bpok[eé]mon\b|\bnumber of\b[^?]*\bpok[eé]mon\b"
+                    r"|\bcount\b[^?]*\bpok[eé]mon\b", re.I)
+_LIST = re.compile(r"\b(?:which|what|list|name)\b[^?]*\bpok[eé]mon\b[^?]*\b(?:are|have|has|with|can)\b", re.I)
+_DUAL_TYPE = re.compile(r"\bdual[- ]types?\b|\b[a-z]+\s*/\s*[a-z]+[- ]types?\b|\b[a-z]+ and [a-z]+[- ]types?\b", re.I)
+_THRESHOLD = re.compile(
+    r"\b(?:over|above|more than|greater than|at least|or more|or higher|or greater|or above"
+    r"|below|under|less than|at most|or less|or lower|exceed(?:s|ing)?)\b", re.I)
+_BASE_STAT = re.compile(r"\bbase (?:hp|attack|defense|special attack|special defense|speed|stat)", re.I)
+
+
+def needs_agent(question: str) -> bool:
+    """True for the shapes the single routing pass cannot answer (eval/multistep.yaml):
+    a two-hop about a derived entity, or a count / filter over the whole Pokedex. Kept
+    narrow: every other question stays on the router, which is tuned to the gold set."""
+    if _DERIVED.search(question) and _SECOND_HOP.search(question):
+        return True
+    if _COUNT.search(question):
+        return True
+    if _LIST.search(question) and not _SUPERLATIVE.search(question):
+        # a filtered list ("which Fire types have base Speed over 100", "which Pokemon
+        # are Steel/Flying"); superlatives ("which has the highest") are stat_query's
+        types = _find_types(question)
+        if (len(types) >= 2 and _DUAL_TYPE.search(question)) or \
+           (_BASE_STAT.search(question) and _THRESHOLD.search(question)
+                and re.search(r"\d", question)):
+            return True
+    return False
+
+
+_CLASSIFY = """You classify Pokemon questions for a question-answering system. Answer with JSON {"multi_step": true|false}.
+multi_step is true only when the question cannot be answered by ONE lookup or ONE calculation:
+- it refers to a Pokemon, move or type indirectly, by a ranking or role that must be looked up first (the most used Pokemon, X's most common teammate, X's top counter, X's most common move), AND then asks something else about that result (its type matchup, speed, stats);
+- or it asks to count or list every Pokemon in the whole Pokedex that meets conditions on types, base stat thresholds or abilities.
+multi_step is false for everything else: a single fact about named Pokemon, moves or items; one usage statistic, even a qualified one (X's most common item, X's most used attacking move, the priority or pivoting move X usually carries); one comparison of two named Pokemon; what outspeeds X or which Pokemon are faster than X (one speed-tier lookup); one damage calculation; a superlative, also within a type or a team (the fastest Ghost type, the fastest Pokemon on a Steel team, a ranking by one stat); team building; strategy advice; lore; anything off-topic."""
+
+
+async def is_multi_step(question: str) -> bool:
+    """The LLM's read of the question's shape, for rewordings needs_agent's patterns
+    miss ("the Pokemon ranked second in usage", "120+ base Defense"). False on any
+    failure: the single-pass router is the safe default."""
+    try:
+        async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=20) as client:
+            r = await client.post("/api/generate", json={
+                "model": settings.llm_model, "system": _CLASSIFY,
+                "prompt": f"Question: {question}", "stream": False, "format": "json",
+                "think": False, "keep_alive": "10m",
+                "options": {"temperature": 0, "seed": 0, "num_predict": 20}})
+            r.raise_for_status()
+            return bool(json.loads(r.json()["response"]).get("multi_step"))
+    except Exception:
+        return False
+
+
 async def route(question: str, corpus: str | None = None) -> list[dict]:
     """Return passages for the question: from a tool when one clearly applies,
     otherwise from hybrid retrieval."""
     # misspelled names and nicknames -> canonical ("Garchmop", "Pult"), so the tools and
     # the keyword leg can find the entity; idempotent, so callers may resolve first too
     question = resolve_names(question)
+    # multi-step shapes go to the tool-calling agent, whose tool results come back as
+    # passages; anything it can't gather falls through to the single pass below
+    if settings.multistep_agent and corpus is None and (
+            needs_agent(question)
+            or (settings.multistep_classifier and await is_multi_step(question))):
+        import agent  # deferred: agent -> mcp_server -> router
+        gathered = await agent.gather(question)
+        if gathered:
+            return gathered
     mons = _find_mons(question)
     # mask recognized move and Pokemon names so their type words are not read as bare type
     # mentions ("Stealth Rock" -> no Rock; "Is Calyrex-Ice weak to Fire?" -> Fire, not Ice)
