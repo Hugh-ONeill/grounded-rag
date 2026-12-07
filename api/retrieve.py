@@ -302,6 +302,7 @@ def _score(model: str, template: str, dtype: str, question: str,
         # but Sigmoid for Qwen3-Reranker, and a second sigmoid squashed its scores
         # into 0.5-0.73.
         activation_fn=torch.nn.Identity(),
+        show_progress_bar=False,  # otherwise on whenever a library sets logging to INFO
     )
     return [1 / (1 + math.exp(-float(s))) for s in logits]
 
