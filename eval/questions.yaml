@@ -4,6 +4,15 @@
 #   expect_source   : substring that should appear in a retrieved chunk's source (retrieval check)
 #   expect_keywords : terms the answer should contain (faithfulness proxy); [] = retrieval-only
 #   no_answer: true : corpus should NOT answer -> tests the "I don't know" gate
+#
+# Any-of expect_source lists from the 2026-12-06 embedder audit: every passage that four
+# embedders ranked above the gold was read, and added only if it STATES the answer.
+# Rules: superlatives ("most common/most often/most used") need usage data, so only the
+# usage doc counts; "usually/commonly/run" questions are standard practice, which a Smogon
+# analysis states; plain facts accept any passage stating them. Rejected on reading:
+# Bulbapedia's Snorlax biology (never says "Sleeping Pokémon"), Bulbapedia Earthquake
+# sections (no base power), Smogon Great Tusk sets (no named checks), and
+# bulbapedia#Sitrus Berry (the prefix would also accept sections that lack the effect).
 
 # ---- Items ----
 - question: "What item does Kingambit most commonly run in Gen 9 OU?"
@@ -23,7 +32,7 @@
   expect_keywords: ["helmet"]
 
 - question: "What item does Ogerpon-Wellspring hold?"
-  expect_source: "gen9ou_chaos#Ogerpon-Wellspring"
+  expect_source: ["gen9ou_chaos#Ogerpon-Wellspring", "smogon#Ogerpon-Wellspring (gen9ou)", "item#Wellspring Mask"]
   expect_keywords: ["mask"]
 
 - question: "What is the most common item on Iron Valiant?"
@@ -36,7 +45,7 @@
   expect_keywords: ["spin"]
 
 - question: "What priority move does Kingambit usually carry?"
-  expect_source: "gen9ou_chaos#Kingambit"
+  expect_source: ["gen9ou_chaos#Kingambit", "smogon#Kingambit (gen9ou)"]
   expect_keywords: ["sucker"]
 
 - question: "What is Ogerpon-Wellspring's most common attacking move?"
@@ -44,11 +53,11 @@
   expect_keywords: ["ivy"]
 
 - question: "What priority move does Raging Bolt run?"
-  expect_source: "gen9ou_chaos#Raging Bolt"
+  expect_source: ["gen9ou_chaos#Raging Bolt", "smogon#Raging Bolt (gen9ou)"]
   expect_keywords: ["thunderclap"]
 
 - question: "What pivoting move does Slowking-Galar commonly use?"
-  expect_source: "gen9ou_chaos#Slowking-Galar"
+  expect_source: ["gen9ou_chaos#Slowking-Galar", "smogon#Slowking-Galar (gen9ou)"]
   expect_keywords: ["chilly"]
 
 - question: "What is Garganacl's most used move?"
@@ -56,7 +65,7 @@
   expect_keywords: ["salt"]
 
 - question: "Which moves does Ting-Lu commonly run?"
-  expect_source: "gen9ou_chaos#Ting-Lu"
+  expect_source: ["gen9ou_chaos#Ting-Lu", "smogon#Ting-Lu (gen9ou)"]
   expect_keywords: ["ruination"]
 
 # ---- Abilities ----
@@ -69,7 +78,7 @@
   expect_keywords: ["gold"]
 
 - question: "What ability does Zamazenta have in Gen 9 OU?"
-  expect_source: "gen9ou_chaos#Zamazenta"
+  expect_source: ["gen9ou_chaos#Zamazenta", "smogon#Zamazenta (gen9ou)"]
   expect_keywords: ["dauntless"]
 
 - question: "What is Ting-Lu's ability?"
@@ -174,7 +183,7 @@
   expect_keywords: ["steel", "water"]
 
 - question: "Can Snorlax learn Curse?"
-  expect_source: "learnset#Snorlax"
+  expect_source: ["learnset#Snorlax", "smogon#Snorlax (gen2ou) — Curselax"]
   expect_keywords: ["curse"]
 
 # ---- Items (pokeapi corpus; gen9 items are hand-transcribed supplements) ----
@@ -210,7 +219,7 @@
   expect_keywords: ["sitrus", "oran"]
 
 - question: "Which move is stronger, Earthquake or Earth Power?"
-  expect_source: "move#Earth Power"
+  expect_source: ["move#Earth Power", "move#Earthquake"]
   expect_keywords: ["100", "90"]
 
 # ---- Stat superlatives (answered by synthetic stat-rankings documents) ----
