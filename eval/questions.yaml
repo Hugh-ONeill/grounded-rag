@@ -13,6 +13,17 @@
 # Bulbapedia's Snorlax biology (never says "Sleeping Pokémon"), Bulbapedia Earthquake
 # sections (no base power), Smogon Great Tusk sets (no named checks), and
 # bulbapedia#Sitrus Berry (the prefix would also accept sections that lack the effect).
+#
+# 2026-12-07 agent audit (eval/run_agent.py --set gold, Gemma with the MCP tools): its
+# source misses were read the same way. Added: Bulbapedia's own Effect sections for
+# Leftovers, Booster Energy, Heavy-Duty Boots and Regenerator (each passage under the
+# prefix states the effect), and pokedex#Zamazenta (lists Dauntless Shield, its only
+# ability). Rejected on reading: bulbapedia#Choice Scarf § ... Effect (the ingest dropped
+# the linked word: "boosts the Pokémon's  by 50%" never says Speed, and its subsections
+# are glitch notes), learnset#Raging Bolt for "what priority move does it run" (can learn
+# is not runs), Smogon Gen 2 analyses for "appears on almost every team" (superlative,
+# usage only), gen9ou_chaos#Great Tusk for "best set" (most-used moves are not a set),
+# and type-chart results for the monotype matchup questions (chart math, not ladder data).
 
 # ---- Items ----
 - question: "What item does Kingambit most commonly run in Gen 9 OU?"
@@ -78,7 +89,7 @@
   expect_keywords: ["gold"]
 
 - question: "What ability does Zamazenta have in Gen 9 OU?"
-  expect_source: ["gen9ou_chaos#Zamazenta", "smogon#Zamazenta (gen9ou)"]
+  expect_source: ["gen9ou_chaos#Zamazenta", "smogon#Zamazenta (gen9ou)", "pokedex#Zamazenta"]
   expect_keywords: ["dauntless"]
 
 - question: "What is Ting-Lu's ability?"
@@ -171,7 +182,7 @@
   expect_keywords: ["snorlax"]
 
 - question: "What does the ability Regenerator do?"
-  expect_source: "ability#Regenerator"
+  expect_source: ["ability#Regenerator", "bulbapedia#Regenerator (Ability) § Effect / In battle"]
   expect_keywords: ["switch"]
 
 - question: "What is the base power of Earthquake?"
@@ -188,7 +199,7 @@
 
 # ---- Items (pokeapi corpus; gen9 items are hand-transcribed supplements) ----
 - question: "What does Leftovers do?"
-  expect_source: "item#Leftovers"
+  expect_source: ["item#Leftovers", "bulbapedia#Leftovers § In the core series games / Effect"]
   expect_keywords: ["hp"]
 
 - question: "What does a Choice Scarf do?"
@@ -206,11 +217,11 @@
   expect_keywords: ["speed"]
 
 - question: "What does Booster Energy do?"
-  expect_source: "item#Booster Energy"
+  expect_source: ["item#Booster Energy", "bulbapedia#Booster Energy § In the core series games / Effect"]
   expect_keywords: ["protosynthesis"]
 
 - question: "What do Heavy-Duty Boots protect against?"
-  expect_source: "item#Heavy-Duty Boots"
+  expect_source: ["item#Heavy-Duty Boots", "bulbapedia#Heavy-Duty Boots § In the core series games / Effect"]
   expect_keywords: ["trap"]
 
 # ---- In-context comparisons (hybrid retrieval fetches both named entities) ----
