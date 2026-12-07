@@ -95,6 +95,8 @@ def _data():
             "stats": p_stats.get(r["id"], {}),
             "abilities": p_abils.get(r["id"], []),
             "weight_kg": int(r["weight"] or 0) / 10,
+            # the species' base form; False for Megas, regional and other alternate forms
+            "default": r["is_default"] == "1",
         }
     # Showdown-id -> display-name maps, so the chaos-JSON tools (which carry ids like
     # "swordsdance"/"heavydutyboots") can render readable pastes and match roles.

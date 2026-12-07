@@ -15,6 +15,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "pyyaml>=6.0",            # eval gold questions
     "sentence-transformers>=3.0",  # cross-encoder reranker (pulls torch)
+    "mcp>=2.3",               # poke-expert MCP server (typed tools at /mcp); 2.x API
 ]
 
 [project.optional-dependencies]

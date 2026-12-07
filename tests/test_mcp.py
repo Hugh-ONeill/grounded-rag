@@ -1,0 +1,119 @@
+"""The poke-expert MCP tools (api/mcp_server.py), called as plain functions.
+
+find_pokemon is checked against every count/filter question in eval/multistep.yaml: the
+arguments below are what a client model should send for each, and the counts and names
+are that file's ground truth. Needs Postgres for search_corpus only.
+Run:  .venv/bin/pytest tests/test_mcp.py
+"""
+import asyncio
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "api"))
+
+pytest.importorskip("mcp")
+import mcp_server as m  # noqa: E402
+from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+
+# ============================================================
+# FIND_POKEMON vs THE COUNT/FILTER GOLD
+# ============================================================
+
+COUNTS: list[tuple[dict[str, Any], int, list[str]]] = [
+    ({"types": ["Ghost"], "min_stats": {"Speed": 101}}, 9, ["Dragapult", "Spectrier"]),
+    ({"types": ["Steel", "Flying"], "exact_types": True}, 3, ["Celesteela", "Corviknight", "Skarmory"]),
+    ({"types": ["Water"], "min_stats": {"Special Attack": 121}}, 8, ["Kyogre", "Walking Wake"]),
+    ({"types": ["Fairy"], "min_stats": {"HP": 100}}, 6, ["Xerneas", "Scream Tail"]),
+    ({"types": ["Fire"], "min_stats": {"Attack": 101, "Speed": 101}}, 3, ["Blacephalon", "Cinderace", "Infernape"]),
+    ({"types": ["Electric"], "ability": "Levitate"}, 5, ["Rotom", "Vikavolt"]),
+    ({"types": ["Ice"], "min_stats": {"Defense": 120}}, 3, ["Avalugg", "Cloyster", "Glastrier"]),
+    ({"types": ["Bug"], "min_stats": {"Speed": 120}}, 4, ["Accelgor", "Ninjask", "Pheromosa", "Ribombee"]),
+    ({"types": ["Poison", "Dark"], "exact_types": True}, 4, ["Drapion", "Overqwil", "Skuntank", "Stunky"]),
+    ({"types": ["Psychic"], "min_stats": {"Special Defense": 130}}, 5, ["Cosmoem", "Lugia"]),
+    ({"types": ["Rock"], "min_stats": {"Speed": 100}}, 6, ["Aerodactyl", "Iron Boulder"]),
+    ({"types": ["Ground"], "min_stats": {"HP": 110}}, 9, ["Great Tusk", "Ting-Lu"]),
+]
+
+
+@pytest.mark.parametrize("args, total, names", COUNTS, ids=[str(c[0]) for c in COUNTS])
+def test_find_pokemon_matches_gold(args: dict[str, Any], total: int, names: list[str]) -> None:
+    out = m.find_pokemon(**args)
+    assert out["total_matches"] == total
+    assert set(names) <= {r["name"] for r in out["matches"]}
+
+
+def test_find_pokemon_counts_past_the_limit() -> None:
+    out = m.find_pokemon(types=["Water"], limit=5)
+    assert out["listed"] == 5 and out["total_matches"] > 100
+
+
+def test_find_pokemon_treats_empty_optionals_as_unset() -> None:
+    """Some models fill every optional field with "" / 0; those must not filter."""
+    filled = m.find_pokemon(types=["Ghost", ""], ability="", min_stats={"Speed": 101, "HP": 0},
+                            max_stats={"Attack": 0}, sort_by="")
+    assert filled["total_matches"] == 9
+
+
+def test_alternate_forms_are_opt_in() -> None:
+    base = m.find_pokemon(types=["Dragon"])["total_matches"]
+    assert m.find_pokemon(types=["Dragon"], base_forms_only=False)["total_matches"] > base
+
+
+# ============================================================
+# LOOKUPS AND CALCULATORS
+# ============================================================
+
+
+def test_usage_chain_for_a_two_hop_question() -> None:
+    """'Is the most used Pokemon in Gen 9 OU weak to Water?' as two calls."""
+    top = m.usage_rankings(top=1)["rankings"][0]["name"]
+    assert "super effective" in m.type_matchup(defender=top, attacking_type="Water")["result"]
+
+
+def test_get_usage_names_and_counters() -> None:
+    u = m.get_usage("Kingambit")
+    assert u["moves"][0]["name"] == "Sucker Punch" and u["items"][0]["name"] == "Leftovers"
+    assert u["teammates"][0]["name"] == "Great Tusk"
+    assert u["checks_and_counters"][0]["name"] == "Dondozo"
+
+
+def test_names_resolve_or_fail_with_suggestions() -> None:
+    assert m.get_pokemon("Garchmop")["name"] == "Garchomp"       # typo
+    assert m.speed_check("Pult", "Garchomp")["base_speed"]["Dragapult"] == 142  # nickname
+    with pytest.raises(ToolError, match="Did you mean: Garchomp"):
+        m.get_pokemon("Garchompp x")
+    with pytest.raises(ToolError, match="Unknown type"):
+        m.find_pokemon(types=["Sound"])
+    with pytest.raises(ToolError, match="Unknown stat"):
+        m.find_pokemon(min_stats={"Spd": 100})
+
+
+def test_type_matchup_modes() -> None:
+    assert "Ground-type move" in m.type_matchup(defender="Gholdengo", move="Earthquake")["result"]
+    assert "immune to" in m.type_matchup(defender="Gholdengo")["result"]
+    assert "super effective" in m.type_matchup(defender="Grass", attacking_type="Fire")["result"]
+
+
+def test_damage_calc_empty_mods_keep_the_baseline() -> None:
+    plain = m.damage_calc("Garchomp", "Earthquake", "Heatran")["result"]
+    filled = m.damage_calc("Garchomp", "Earthquake", "Heatran", attacker_item="",
+                           attacker_boosts={"Attack": 0}, defender_evs={"HP": 0},
+                           attacker_tera="")["result"]
+    assert plain == filled and "guaranteed OHKO" in plain
+    assert "+2 Attack" in m.damage_calc("Dragonite", "Earthquake", "Kingambit",
+                                        attacker_boosts={"Attack": 2})["result"]
+
+
+def test_usage_for_a_pokemon_outside_the_format() -> None:
+    with pytest.raises(ToolError, match="no usage data"):
+        m.get_usage("Great Tusk", "gen2ou")
+
+
+def test_tool_list() -> None:
+    names = {t.name for t in asyncio.run(m.mcp.list_tools())}
+    assert names == {"get_pokemon", "find_pokemon", "get_usage", "usage_rankings", "get_move",
+                     "type_matchup", "speed_check", "damage_calc", "counters", "search_corpus"}
