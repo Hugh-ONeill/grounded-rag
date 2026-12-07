@@ -17,6 +17,7 @@ from config import settings
 from retrieve import passes_threshold
 from names import resolve_names
 from router import route, find_entity_names
+import mcp_server
 import tools
 from llm import answer_stream, condense_question
 
@@ -35,7 +36,9 @@ async def _warm() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     task = asyncio.create_task(_warm())
-    yield
+    # the MCP front door (typed tools, see mcp_server.py) needs its session manager running
+    async with mcp_server.mcp.session_manager.run():
+        yield
     task.cancel()
 
 
@@ -175,3 +178,11 @@ async def ask(req: AskRequest):
         yield "event: done\ndata: {}\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+# MCP over Streamable HTTP at /mcp, in this process so the tools share the warmed
+# reranker and connection pool. Mounted last, at the root, so every route above wins.
+# Stateless JSON responses: each tool call is independent, so there are no sessions to
+# keep or resume.
+app.mount("/", mcp_server.mcp.streamable_http_app(
+    streamable_http_path="/mcp", stateless_http=True, json_response=True))
