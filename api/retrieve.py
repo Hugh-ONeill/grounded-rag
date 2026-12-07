@@ -16,9 +16,9 @@ POOL = 60  # candidates per leg before fusion; entity families (a species'
            # pokedex/learnset/usage/item docs) crowd ranks, so cast wide
 RRF_K = 60
 
-# titles weigh 'A' (heaviest): a named entity should match a doc's title, not its body
-_TSV = ("(setweight(to_tsvector('english', coalesce(title,'')), 'A') || "
-        "setweight(to_tsvector('english', content), 'B'))")
+# the stored weighted tsvector (see db.init_schema): titles weigh 'A' (heaviest), so a
+# named entity matches a doc's title over its body
+_TSV = "tsv"
 
 # Postgres ts_rank has no IDF: a title hit on rare "garganacl" scores the same as
 # a title hit on generic "move", and OR-querying every question word floods the
@@ -129,8 +129,9 @@ def _vector_query(where: str, params: list, k: int) -> list[dict]:
         # eval/vector_recall set), and WHICH ones it missed depended on the order the
         # HNSW graph was built in: two indexes with identical rows disagreed on a
         # "Sleeping Pokemon" paraphrase in the full eval. ef=200 matches exact search on
-        # that set, so results no longer depend on build order, for ~0.8 ms per query
-        # (1.7 ms vs 0.9 ms; exact search costs 84 ms). An older sweep on the unprefixed
+        # that set (later: only with a strong graph; see the m/ef_construction note in
+        # db.init_schema, where a rebuilt default graph fell back to ~91% overlap at 200).
+        # ~3.8 ms per query; exact search costs 84 ms. An older sweep on the unprefixed
         # embedder found a wider frontier hurt; with task prefixes it does not.
         # (set_config with is_local, not SET: SET takes no bind parameters, and the
         # setting must not outlive this transaction.)
@@ -183,7 +184,7 @@ def _keyword_leg(question: str, k: int, corpus: str | None, allow_monotype: bool
                        ts_rank({_TSV}, {tsq_expr}) AS kw_rank
                 FROM chunks
                 WHERE {_TSV} @@ {tsq_expr} {where}
-                ORDER BY kw_rank DESC
+                ORDER BY kw_rank DESC, id  -- id breaks ties at the LIMIT cutoff deterministically
                 LIMIT %s
                 """,
                 params,

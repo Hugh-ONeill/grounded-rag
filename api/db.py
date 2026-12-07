@@ -61,6 +61,11 @@ def init_schema():
             # hash of (embedding model, embedded text): a re-ingest reuses the stored
             # vector of any chunk whose key is unchanged instead of embedding it again
             "embed_key": "TEXT",
+            # the keyword leg's weighted tsvector, stored: ts_rank otherwise recomputed
+            # to_tsvector on every matching row (~70 ms per question)
+            "tsv": "tsvector GENERATED ALWAYS AS ("
+                   "setweight(to_tsvector('english', coalesce(title,'')), 'A') || "
+                   "setweight(to_tsvector('english', content), 'B')) STORED",
         }
         for col, decl in migrations.items():
             if col not in have:
@@ -70,19 +75,21 @@ def init_schema():
         # pgvector's HNSW indexes at most 2,000 dims; a wider embedder (qwen3-embedding:8b
         # is 4,096) runs on exact search instead, which is fine for evaluating it
         if settings.embed_dim <= 2000:
+            # m/ef_construction above pgvector's defaults (16/64): this corpus is full of
+            # near-duplicate chunks (a species' pokedex, learnset and usage docs), and the
+            # default graph matched only ~91% of exact search's top 60 at ef_search 200.
+            # This one matches 99.7% (3.8 ms/query). Build time ~18 s at 25k chunks.
             cur.execute("""
                 CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw
                 ON chunks USING hnsw (embedding vector_cosine_ops)
+                WITH (m = 32, ef_construction = 256)
             """)
         cur.execute("CREATE INDEX IF NOT EXISTS chunks_corpus ON chunks (corpus)")
         # weighted full-text index for the hybrid keyword leg (titles weigh most:
         # named entities like "Sitrus Berry" should match a doc's title, not its body)
-        cur.execute("""
-            CREATE INDEX IF NOT EXISTS chunks_fts ON chunks USING gin (
-                (setweight(to_tsvector('english', coalesce(title,'')), 'A') ||
-                 setweight(to_tsvector('english', content), 'B'))
-            )
-        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS chunks_tsv ON chunks USING gin (tsv)")
+        # superseded by chunks_tsv (the same expression, indexed via the stored column)
+        cur.execute("DROP INDEX IF EXISTS chunks_fts")
         conn.commit()
 
 
