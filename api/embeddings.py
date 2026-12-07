@@ -6,6 +6,7 @@ embedders expect different task prefixes on each side (nomic-embed-text:
 adds no prefix itself.
 """
 import hashlib
+import math
 
 import httpx
 from config import settings
@@ -25,7 +26,16 @@ async def _embed_raw(texts: list[str]) -> list[list[float]]:
             # some models' JSON carries an exact zero as an int ("0"), and pgvector
             # refuses a list that mixes int and float
             out.extend([float(x) for x in v] for v in r.json()["embeddings"])
+    if settings.embed_truncate:
+        out = [_truncate(v, settings.embed_dim) for v in out]
     return out
+
+
+def _truncate(v: list[float], dim: int) -> list[float]:
+    """First `dim` dims of an MRL vector, scaled back to unit length."""
+    head = v[:dim]
+    norm = math.sqrt(sum(x * x for x in head)) or 1.0
+    return [x / norm for x in head]
 
 
 async def embed_documents(texts: list[str]) -> list[list[float]]:

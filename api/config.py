@@ -66,6 +66,11 @@ class Settings(BaseSettings):
 
     # nomic-embed-text is 768-dim. Change if you swap embedding models.
     embed_dim: int = 768
+    # Matryoshka (MRL) embedders such as qwen3-embedding are trained so a vector's
+    # leading dims are a usable smaller embedding. True keeps the first embed_dim
+    # dims of each vector and re-normalizes. Off by default, so a non-MRL model whose
+    # size doesn't match embed_dim fails loudly at insert instead of being cut.
+    embed_truncate: bool = False
 
     class Config:
         env_file = ".env"
