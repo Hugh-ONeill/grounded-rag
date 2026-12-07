@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 from config import settings
 from . import monotype_data as md
+from .ou_data import _cc_encounters, _cc_score
 
 
 def _top(d: dict, denom: float, n: int = 8, min_pct: float = 3.0):
@@ -51,13 +52,22 @@ def _species_doc(name: str, s: dict, fmt: str, types: dict):
         vals = _top(s.get(key, {}), denom)
         if vals:
             lines.append(f"{label}: {', '.join(vals)}.")
-    # Checks and Counters has a different shape: {name: [n, score, stddev]}
-    cc = s.get("Checks and Counters", {})
-    if cc:
-        ranked = sorted(cc.items(), key=lambda kv: kv[1][1] if isinstance(kv[1], list) else 0, reverse=True)
-        names = [n for n, _ in ranked[:6]]
-        if names:
-            lines.append(f"Checked / countered by: {', '.join(names)}.")
+    # Checks and Counters: ranked by the share of matchups where that Pokemon KOed this
+    # one or forced it out, with the counters tool's own scoring and noise filter. The old
+    # ranking only read the legacy list shape; current chaos files use {n, p, d}, so every
+    # score was 0 and the line listed six names in file order (Kingambit "countered by"
+    # Ribombee, Cinderace... and itself).
+    # Below 250 encounters the tool treats an entry as noise. Small ladders (Gen 2 OU's
+    # busiest matchups reach ~60) and rare species never get there, so they fall back to
+    # the full ranking, labeled as a small sample rather than dropped.
+    cc = {n: v for n, v in s.get("Checks and Counters", {}).items() if n not in ("Other", "Nothing")}
+    solid = {n: v for n, v in cc.items() if _cc_encounters(v) >= 250}
+    ranked = sorted((solid or cc).items(), key=lambda kv: _cc_score(kv[1]), reverse=True)[:6]
+    if ranked:
+        caveat = "" if solid else "; small sample"
+        lines.append(f"Checked / countered by (share of matchups where it KOs or forces out "
+                     f"{name}{caveat}): "
+                     + ", ".join(f"{n} {_cc_score(v) * 100:.0f}%" for n, v in ranked) + ".")
     return {
         "source": f"{fmt}_chaos#{name}",
         "title": f"{name} ({fmt})",
