@@ -120,7 +120,57 @@ def test_usage_for_a_pokemon_outside_the_format() -> None:
         m.get_usage("Great Tusk", "gen2ou")
 
 
+def test_damage_calc_field_and_set_modifiers() -> None:
+    plain = m.damage_calc("Garchomp", "Earthquake", "Heatran")["result"]
+    grassy = m.damage_calc("Garchomp", "Earthquake", "Heatran", terrain="grassy")["result"]
+    assert "Terrain: grassyterrain" in grassy and grassy != plain   # engine's own name
+    assert m.damage_calc("Garchomp", "Earthquake", "Heatran", doubles_spread=True)["result"] != plain
+    bold = m.damage_calc("Garchomp", "Earthquake", "Milotic", defender_nature="Bold",
+                         defender_evs={"hp": 252})["result"]
+    assert bold != m.damage_calc("Garchomp", "Earthquake", "Milotic")["result"]
+    std = m.damage_calc("Kingambit", "Sucker Punch", "Dragapult", attacker_standard_set=True,
+                        defender_standard_set=True)
+    assert "tool#damage_calc" in std["sources"]
+    with pytest.raises(ToolError, match="Unknown nature"):
+        m.damage_calc("Garchomp", "Earthquake", "Heatran", attacker_nature="Angry")
+
+
+def test_search_tools_carry_the_router_tools_sources() -> None:
+    """Each wrapper returns the source its tools.py function emits, which is what the
+    gold set's expect_source names."""
+    assert m.ohko_search("Garchomp", "Earthquake", "Corviknight")["sources"][0] == "tool#ohko_search"
+    assert m.survive_search("Heatran", "Flamethrower", "Skarmory")["sources"][0] == "tool#survive_search"
+    assert m.speed_tiers("Garchomp")["sources"][0] == "tool#speed_tiers"
+    assert m.monotype_stat_ranking("Steel", "speed")["sources"][0] == "tool#monotype_stat_query"
+    assert m.get_pokemon("Scizor")["source"].startswith("pokedex#Scizor ")
+
+
+def test_team_tools_both_formats() -> None:
+    assert m.recommend_teammates(["Kingambit"])["sources"][0] == "tool#recommend_teammates"
+    assert "gen9monotype_usage#Steel" in m.recommend_teammates(["Heatran"], monotype_type="Steel")["sources"]
+    assert m.analyze_team(["Great Tusk", "Kingambit", "Gholdengo"])["sources"][0] == "tool#analyze_team"
+    assert m.team_speed_chart(["Kingambit", "Gholdengo", "Great Tusk"])["sources"][0] == "tool#speed_tiers"
+    assert m.build_team(monotype_type="Fairy", archetype="hyper offense")["sources"][0] == "tool#generate_team"
+    with pytest.raises(ToolError, match="Unknown archetype"):
+        m.build_team(archetype="aggro")
+    with pytest.raises(ToolError, match="at least two"):
+        m.analyze_team(["Kingambit"])
+    with pytest.raises(ToolError, match="pokepast.es link"):
+        m.analyze_pokepaste("https://example.com/x")
+
+
+def test_stat_superlatives_through_find_pokemon() -> None:
+    assert m.find_pokemon(sort_by="speed", limit=1, base_forms_only=False)["matches"][0]["name"]
+    top = m.find_pokemon(sort_by="total", limit=3)["matches"]
+    assert top[0]["base_stat_total"] >= top[1]["base_stat_total"] >= top[2]["base_stat_total"]
+    slow = m.find_pokemon(types=["Ghost"], sort_by="speed", lowest_first=True, limit=2)["matches"]
+    assert slow[0]["Speed"] <= slow[1]["Speed"]
+
+
 def test_tool_list() -> None:
     names = {t.name for t in asyncio.run(m.mcp.list_tools())}
     assert names == {"get_pokemon", "find_pokemon", "get_usage", "usage_rankings", "get_move",
-                     "type_matchup", "speed_check", "damage_calc", "counters", "search_corpus"}
+                     "type_matchup", "speed_check", "speed_tiers", "damage_calc", "ohko_search",
+                     "survive_search", "counters", "monotype_stat_ranking",
+                     "recommend_teammates", "build_team", "analyze_team", "team_speed_chart",
+                     "analyze_pokepaste", "search_corpus"}

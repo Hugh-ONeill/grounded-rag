@@ -54,6 +54,9 @@ mcp = MCPServer(
 )
 
 Format = Literal["gen9ou", "gen2ou"]
+ARCHETYPES = ["hyper offense", "bulky offense", "balance", "fat", "stall"]
+ROLES = ["hazard setter", "hazard control", "speed control", "wall / staller", "pivot",
+         "setup sweeper", "wallbreaker", "cleric", "screens", "status spreader"]
 CORPORA = ["bulbapedia", "smogon", "pokeapi", "crystal_battle"]
 STATS = ["HP", "Attack", "Defense", "Special Attack", "Special Defense", "Speed"]
 # Argument keys are space-free (hp, attack, defense, special_attack, special_defense,
@@ -129,11 +132,23 @@ def _usage_entry(pokemon: str, fmt: str) -> tuple[str, dict[str, Any]]:
 
 
 def _text(passages: list[dict], what: str) -> dict[str, Any]:
-    """A calculator's passages as one result. Empty means the engine could not run it."""
+    """A calculator's passages as one result: the computed statement, plus every source
+    it read. Empty means the tool could not run it."""
     if not passages:
         raise ToolError(f"Could not compute {what}; check the names and arguments.")
-    return {"result": "\n".join(p["content"] for p in passages[:1]),
-            "source": passages[0]["source"]}
+    return {"result": passages[0]["content"], "sources": [p["source"] for p in passages]}
+
+
+def _names(mons: list[str]) -> list[str]:
+    """Validated lowercase names, as tools.py keys them; empty strings dropped."""
+    return [_mon(m)["name"].lower() for m in mons if m.strip()]
+
+
+def _archetype(name: str) -> str:
+    a = name.strip().lower() or "balance"
+    if a not in ARCHETYPES:
+        raise ToolError(f"Unknown archetype {name!r}. Archetypes: {', '.join(ARCHETYPES)}.")
+    return a
 
 
 def _log(tool: str, **args: Any) -> None:
@@ -155,7 +170,8 @@ def _record(m: dict[str, Any]) -> dict[str, Any]:
 def get_pokemon(name: Annotated[str, Field(description="Pokemon name, e.g. 'Great Tusk'")]) -> dict[str, Any]:
     """One Pokemon's types, base stats, abilities and weight."""
     _log("get_pokemon", name=name)
-    return {**_record(_mon(name)), "source": "PokeAPI base data"}
+    rec = _record(_mon(name))
+    return {**rec, "source": f"pokedex#{rec['name']} (PokeAPI base data)"}
 
 
 @mcp.tool()
@@ -166,17 +182,20 @@ def find_pokemon(
     min_stats: Annotated[dict[str, int], Field(description=f"Inclusive lower bounds by base stat, e.g. {{'speed': 101}} for 'Speed over 100'. Keys: {STAT_KEYS}.")] = {},
     max_stats: Annotated[dict[str, int], Field(description=f"Inclusive upper bounds by base stat, same keys.")] = {},
     base_forms_only: Annotated[bool, Field(description="True = skip Megas, regional and other alternate forms (the usual meaning of 'how many Pokemon').")] = True,
-    sort_by: Annotated[str, Field(description=f"A base stat to sort by, highest first ({STAT_KEYS}). Empty = alphabetical.")] = "",
+    sort_by: Annotated[str, Field(description=f"A base stat to rank by ({STAT_KEYS}), or 'total' for base stat total; use with limit for 'fastest', 'highest Attack', 'highest base stat total'. Empty = alphabetical.")] = "",
+    lowest_first: Annotated[bool, Field(description="With sort_by: True ranks lowest first ('slowest').")] = False,
     limit: Annotated[int, Field(description="How many matches to list; total_matches always counts all of them.")] = 50,
 ) -> dict[str, Any]:
     """Filter the whole Pokedex and COUNT the matches. The only reliable way to answer
     'how many' or 'which Pokemon have' questions: total_matches is exact, and matches
     lists the names (up to limit) with the stats that were filtered on."""
     _log("find_pokemon", types=types, exact_types=exact_types, ability=ability,
-         min_stats=min_stats, max_stats=max_stats, base_forms_only=base_forms_only)
+         min_stats=min_stats, max_stats=max_stats, base_forms_only=base_forms_only,
+         sort_by=sort_by, lowest_first=lowest_first, limit=limit)
     want = [_type(t) for t in types if t.strip()]
     lo, hi = _stats(min_stats), _stats(max_stats)
-    by = _stat(sort_by) if sort_by.strip() else ""
+    total = re.sub(r"[^a-z]", "", sort_by.lower()) in ("total", "bst", "basestattotal")
+    by = "" if total or not sort_by.strip() else _stat(sort_by)
     abil = _fold(ability).strip()
     if abil and abil not in {_fold(a) for m in tools.known_pokemon().values() for a in m["abilities"]}:
         raise ToolError(f"No Pokemon has an ability named {ability!r}."
@@ -194,14 +213,22 @@ def find_pokemon(
         if any(m["stats"].get(k, 0) > v for k, v in hi.items()):
             continue
         hits.append(m)
-    hits.sort(key=(lambda m: -m["stats"].get(by, 0)) if by else (lambda m: m["name"]))
+    sign = 1 if lowest_first else -1
+    if total:
+        hits.sort(key=lambda m: sign * sum(m["stats"].values()))
+    elif by:
+        hits.sort(key=lambda m: sign * m["stats"].get(by, 0))
+    else:
+        hits.sort(key=lambda m: m["name"])
     shown = set(lo) | set(hi) | ({by} if by else set())
     return {"total_matches": len(hits),
             "matches": [{"name": m["name"], "types": m["types"],
-                         **{k: m["stats"][k] for k in STATS if k in shown}} for m in hits[:limit or 50]],
+                         **{k: m["stats"][k] for k in STATS if k in shown},
+                         **({"base_stat_total": sum(m["stats"].values())} if total else {})}
+                        for m in hits[:limit or 50]],
             "listed": min(len(hits), limit or 50),
             "scope": "base forms only" if base_forms_only else "all forms",
-            "source": "PokeAPI base data"}
+            "source": "tool#find_pokemon (PokeAPI base data)"}
 
 
 def _named(pairs: list[tuple[str, float]], by_id: dict[str, str], n: int) -> list[dict[str, Any]]:
@@ -260,7 +287,7 @@ def get_move(name: Annotated[str, Field(description="Move name, e.g. 'Make It Ra
     effect text or who learns it, use search_corpus."""
     _log("get_move", name=name)
     n, typ, cls = _move(name)
-    return {"name": n, "type": typ, "damage_class": cls, "source": "PokeAPI base data"}
+    return {"name": n, "type": typ, "damage_class": cls, "source": f"move#{n} (PokeAPI base data)"}
 
 
 # ============================================================
@@ -312,11 +339,16 @@ def damage_calc(
     defender_boosts: Annotated[dict[str, int], Field(description="Stat stages on the defender. Empty = none.")] = {},
     attacker_evs: Annotated[dict[str, int], Field(description="e.g. {'attack': 252}. Empty = 0 EVs.")] = {},
     defender_evs: Annotated[dict[str, int], Field(description="e.g. {'hp': 252, 'defense': 252}. Empty = 0 EVs.")] = {},
+    attacker_nature: Annotated[str, Field(description="e.g. 'Adamant'. Changes the stats only; give EVs separately. Empty = neutral.")] = "",
+    defender_nature: Annotated[str, Field(description="e.g. 'Bold'. Empty = neutral.")] = "",
+    attacker_standard_set: Annotated[bool, Field(description="True = use the attacker's standard Smogon set (nature, EVs, item, ability) as the baseline; for 'standard'/'typical' in the question.")] = False,
+    defender_standard_set: Annotated[bool, Field(description="True = use the defender's standard Smogon set as the baseline.")] = False,
     attacker_burned: Annotated[bool, Field(description="Attacker is burned (halves physical damage)")] = False,
     attacker_tera: Annotated[str, Field(description="Attacker's Tera type if Terastallized. Empty = not.")] = "",
     defender_tera: Annotated[str, Field(description="Defender's Tera type if Terastallized. Empty = not.")] = "",
     weather: Annotated[Literal["none", "sun", "rain", "sand", "snow"], Field(description="Active weather")] = "none",
     terrain: Annotated[Literal["none", "electric", "grassy", "psychic", "misty"], Field(description="Active terrain")] = "none",
+    doubles_spread: Annotated[bool, Field(description="True = a doubles battle where the move hits both opponents (0.75x for spread moves)")] = False,
 ) -> dict[str, Any]:
     """Damage range of one attack through a battle engine, as a percent of the defender's
     HP, with whether it is a OHKO. Baseline unless set: level 100, 31 IVs, 0 EVs, neutral
@@ -326,29 +358,204 @@ def damage_calc(
          attacker_item=attacker_item, defender_item=defender_item,
          attacker_boosts=attacker_boosts, defender_boosts=defender_boosts,
          attacker_evs=attacker_evs, defender_evs=defender_evs, attacker_burned=attacker_burned,
-         attacker_tera=attacker_tera, defender_tera=defender_tera, weather=weather, terrain=terrain)
-
-    def mods(item: str, boosts: dict[str, int], evs: dict[str, int], tera: str,
-             burned: bool = False) -> dict[str, Any]:
-        m: dict[str, Any] = {}
-        if item.strip():
-            m["item"] = item.strip()
-        if _stats(boosts):
-            m["boosts"] = _stats(boosts)
-        if _stats(evs):
-            m["evs"] = _stats(evs)
-        if tera.strip():
-            m["tera"] = _type(tera)
-        if burned:
-            m["status"] = "brn"
-        return m
-
+         attacker_nature=attacker_nature, defender_nature=defender_nature,
+         attacker_standard_set=attacker_standard_set, defender_standard_set=defender_standard_set,
+         attacker_tera=attacker_tera, defender_tera=defender_tera, weather=weather,
+         terrain=terrain, doubles_spread=doubles_spread)
     a, b, mv = _mon(attacker), _mon(defender), _move(move)
     return _text(tools.damage_calc(
         a["name"].lower(), mv[0].lower(), b["name"].lower(),
-        mods(attacker_item, attacker_boosts, attacker_evs, attacker_tera, attacker_burned),
-        mods(defender_item, defender_boosts, defender_evs, defender_tera),
-        weather, terrain), "that damage roll (the move may be a status move)")
+        _mods(attacker_item, attacker_boosts, attacker_evs, attacker_tera, attacker_nature,
+              attacker_standard_set, attacker_burned),
+        _mods(defender_item, defender_boosts, defender_evs, defender_tera, defender_nature,
+              defender_standard_set),
+        weather, _TERRAIN[terrain], doubles_spread),
+        "that damage roll (the move may be a status move)")
+
+
+_TERRAIN = {"none": "none", "electric": "electricterrain", "grassy": "grassyterrain",
+            "psychic": "psychicterrain", "misty": "mistyterrain"}
+
+
+def _mods(item: str = "", boosts: dict[str, int] = {}, evs: dict[str, int] = {},
+          tera: str = "", nature: str = "", standard: bool = False,
+          burned: bool = False) -> dict[str, Any]:
+    """One side's battle modifiers in tools.py's shape; empty values stay unset."""
+    m: dict[str, Any] = {}
+    if item.strip():
+        m["item"] = item.strip()
+    if _stats(boosts):
+        m["boosts"] = _stats(boosts)
+    if _stats(evs):
+        m["evs"] = _stats(evs)
+    if tera.strip():
+        m["tera"] = _type(tera)
+    if nature.strip():
+        n = nature.strip().capitalize()
+        if n not in tools.NATURE_EFFECTS and n not in _NEUTRAL_NATURES:
+            raise ToolError(f"Unknown nature {nature!r}.")
+        if n in tools.NATURE_EFFECTS:
+            m["nature"] = tools.NATURE_EFFECTS[n]
+    if standard:
+        m["standard"] = True
+    if burned:
+        m["status"] = "brn"
+    return m
+
+
+_NEUTRAL_NATURES = {"Hardy", "Docile", "Serious", "Bashful", "Quirky"}
+
+
+@mcp.tool()
+def ohko_search(
+    attacker: Annotated[str, Field(description="Attacking Pokemon")],
+    move: Annotated[str, Field(description="Move used")],
+    defender: Annotated[str, Field(description="Defending Pokemon")],
+) -> dict[str, Any]:
+    """What the attacker would NEED for this move to OHKO: escalates nature, EVs, item
+    and battle state step by step and reports the first rung that kills, or that nothing
+    does. For 'what would it take', 'how can X OHKO Y'. For a plain 'does it OHKO', use
+    damage_calc."""
+    _log("ohko_search", attacker=attacker, move=move, defender=defender)
+    a, b, mv = _mon(attacker), _mon(defender), _move(move)
+    return _text(tools.ohko_search(a["name"].lower(), mv[0].lower(), b["name"].lower()),
+                 "that search (the move may be a status move)")
+
+
+@mcp.tool()
+def survive_search(
+    attacker: Annotated[str, Field(description="Attacking Pokemon")],
+    move: Annotated[str, Field(description="Move used")],
+    defender: Annotated[str, Field(description="The Pokemon that wants to survive the hit")],
+    attacker_item: Annotated[str, Field(description="e.g. 'Choice Band'. Empty = none.")] = "",
+    attacker_nature: Annotated[str, Field(description="Empty = neutral.")] = "",
+    attacker_evs: Annotated[dict[str, int], Field(description="e.g. {'attack': 252}. Empty = 0 EVs.")] = {},
+    attacker_boosts: Annotated[dict[str, int], Field(description="Stat stages. Empty = none.")] = {},
+) -> dict[str, Any]:
+    """What the DEFENDER would need to survive this move: escalates defensive nature,
+    EVs, item and Tera step by step and reports the first rung that lives. For 'what
+    would X need to survive', 'how can X live'."""
+    _log("survive_search", attacker=attacker, move=move, defender=defender,
+         attacker_item=attacker_item, attacker_nature=attacker_nature,
+         attacker_evs=attacker_evs, attacker_boosts=attacker_boosts)
+    a, b, mv = _mon(attacker), _mon(defender), _move(move)
+    return _text(tools.survive_search(
+        a["name"].lower(), mv[0], b["name"].lower(),
+        _mods(attacker_item, attacker_boosts, attacker_evs, nature=attacker_nature)),
+        "that search (the move may be a status move)")
+
+
+@mcp.tool()
+def speed_tiers(pokemon: Annotated[str, Field(description="The Pokemon to compare against")]) -> dict[str, Any]:
+    """What outspeeds a Pokemon in Gen 9 OU: the commonly used Pokemon faster than it,
+    speed ties, and what a Choice Scarf changes. For 'what outspeeds X', 'who is faster
+    than X'. For two named Pokemon, use speed_check."""
+    _log("speed_tiers", pokemon=pokemon)
+    return _text(tools.speed_tiers(_mon(pokemon)["name"].lower()), "speed tiers")
+
+
+@mcp.tool()
+def monotype_stat_ranking(
+    type: Annotated[str, Field(description="The monotype team's type, e.g. 'Steel'")],
+    stat: Annotated[str, Field(description=f"Base stat to rank by: {STAT_KEYS}")],
+    lowest_first: Annotated[bool, Field(description="True = slowest/lowest first")] = False,
+) -> dict[str, Any]:
+    """Rank the Pokemon actually used on a Gen 9 Monotype team of one type by a base
+    stat ('fastest Pokemon on a Steel monotype team'). For the whole Pokedex, use
+    find_pokemon with sort_by."""
+    _log("monotype_stat_ranking", type=type, stat=stat, lowest_first=lowest_first)
+    return _text(tools.monotype_stat_query(_type(type), _stat(stat), lowest=lowest_first),
+                 "that ranking (no monotype usage data for the type)")
+
+
+# ============================================================
+# TEAMS
+# ============================================================
+
+Monotype = Annotated[str, Field(description="For Gen 9 Monotype: the team's single type, e.g. 'Steel'. Empty = Gen 9 OU.")]
+Archetype = Annotated[str, Field(description=f"Team style: {', '.join(ARCHETYPES)}. Empty = balance.")]
+
+
+@mcp.tool()
+def recommend_teammates(
+    team: Annotated[list[str], Field(description="Pokemon already on the team; empty for the format's general core")] = [],
+    monotype_type: Monotype = "",
+    role: Annotated[str, Field(description=f"Only teammates filling this role: {', '.join(ROLES)}. Empty = any.")] = "",
+) -> dict[str, Any]:
+    """Teammates that pair well with the given Pokemon, ranked by how often they are used
+    together, each tagged with the roles it fills, plus the roles the core still lacks."""
+    _log("recommend_teammates", team=team, monotype_type=monotype_type, role=role)
+    want = role.strip().lower() or None
+    if want and want not in ROLES:
+        raise ToolError(f"Unknown role {role!r}. Roles: {', '.join(ROLES)}.")
+    have = _names(team)
+    out = (tools.recommend_teammates(_type(monotype_type), have=have, want_role=want)
+           if monotype_type.strip() else tools.recommend_ou_teammates(have=have, want_role=want))
+    return _text(out, "teammates (no usage data for that team or type)")
+
+
+@mcp.tool()
+def build_team(
+    core: Annotated[list[str], Field(description="Pokemon the team must include; empty to build from scratch")] = [],
+    monotype_type: Monotype = "",
+    archetype: Archetype = "",
+    variant: Annotated[int, Field(description="0 for the first build; 1, 2, ... for a different team from the same request")] = 0,
+) -> dict[str, Any]:
+    """Build a full six-Pokemon team with sets (moves, item, ability, EVs, nature, Tera),
+    checked by the Showdown team validator, with a critique appended. Returns an
+    importable paste; show it as given."""
+    _log("build_team", core=core, monotype_type=monotype_type, archetype=archetype, variant=variant)
+    have, arch = _names(core), _archetype(archetype)
+    out = (tools.generate_team(_type(monotype_type), have=have, archetype=arch, variant=variant)
+           if monotype_type.strip()
+           else tools.generate_ou_team(have=have, archetype=arch, variant=variant))
+    return _text(out, "a team (no usage data for that type)")
+
+
+@mcp.tool()
+def analyze_team(
+    team: Annotated[list[str], Field(description="The team's Pokemon, two to six names")],
+    monotype_type: Monotype = "",
+    archetype: Archetype = "",
+) -> dict[str, Any]:
+    """Critique a team by its members: shared type weaknesses, missing roles (hazards,
+    removal, speed control, walls) and what to add."""
+    _log("analyze_team", team=team, monotype_type=monotype_type, archetype=archetype)
+    mons, arch = _names(team), _archetype(archetype)
+    if len(mons) < 2:
+        raise ToolError("analyze_team needs at least two Pokemon.")
+    out = (tools.analyze_team(_type(monotype_type), mons, archetype=arch)
+           if monotype_type.strip() else tools.analyze_ou_team(mons, archetype=arch))
+    return _text(out, "that analysis")
+
+
+@mcp.tool()
+def team_speed_chart(
+    team: Annotated[list[str], Field(description="The team's Pokemon, two to six names")],
+) -> dict[str, Any]:
+    """A team's speed profile in Gen 9 OU: which top-usage Pokemon each member
+    outspeeds, and which threats outrun the whole team."""
+    _log("team_speed_chart", team=team)
+    mons = _names(team)
+    if len(mons) < 2:
+        raise ToolError("team_speed_chart needs at least two Pokemon.")
+    return _text(tools.team_speed_chart(mons), "that chart")
+
+
+@mcp.tool()
+def analyze_pokepaste(
+    url: Annotated[str, Field(description="A https://pokepast.es/... link")],
+    mode: Annotated[Literal["analyze", "speed_chart"], Field(description="analyze = critique by the team's actual sets; speed_chart = its speed profile")] = "analyze",
+    archetype: Archetype = "",
+) -> dict[str, Any]:
+    """Read a team from a pokepast.es link and critique it or chart its speed, using the
+    sets in the paste (items, EVs, natures) instead of assumed ones."""
+    _log("analyze_pokepaste", url=url, mode=mode, archetype=archetype)
+    if not re.fullmatch(r"https?://pokepast\.es/\w+/?", url.strip()):
+        raise ToolError("Give a pokepast.es link, e.g. https://pokepast.es/abc123.")
+    out = (tools.paste_speed_chart(url.strip()) if mode == "speed_chart"
+           else tools.analyze_paste(url.strip(), archetype=_archetype(archetype)))
+    return _text(out, "that paste (could not fetch or parse it)")
 
 
 @mcp.tool()
