@@ -7,6 +7,7 @@ The LLM stays the narrator, never the dispatcher.
 """
 import re
 import tools
+from names import resolve_names
 from retrieve import retrieve_hybrid, passes_threshold
 
 STATS = {
@@ -288,6 +289,9 @@ def find_entity_names(text: str, limit: int = 4) -> dict:
 async def route(question: str, corpus: str | None = None) -> list[dict]:
     """Return passages for the question: from a tool when one clearly applies,
     otherwise from hybrid retrieval."""
+    # misspelled names and nicknames -> canonical ("Garchmop", "Pult"), so the tools and
+    # the keyword leg can find the entity; idempotent, so callers may resolve first too
+    question = resolve_names(question)
     mons = _find_mons(question)
     # mask recognized move and Pokemon names so their type words are not read as bare type
     # mentions ("Stealth Rock" -> no Rock; "Is Calyrex-Ice weak to Fire?" -> Fire, not Ice)

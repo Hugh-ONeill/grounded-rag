@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from config import settings
 
 from retrieve import passes_threshold
+from names import resolve_names
 from router import route, find_entity_names
 import tools
 from llm import answer_stream, condense_question
@@ -100,6 +101,7 @@ async def retrieve(req: AskRequest):
     question = req.question
     if req.history:
         question = await condense_question(req.question, [t.model_dump() for t in req.history])
+    question = resolve_names(question)
     passages = await route(question, corpus=req.corpus)
     return {
         "question": req.question,
@@ -120,6 +122,8 @@ async def ask(req: AskRequest):
     question = req.question
     if req.history:
         question = await condense_question(req.question, [t.model_dump() for t in req.history])
+    # the answer prompt sees the corrected name too ("Pult" -> Dragapult)
+    question = resolve_names(question)
     passages = await route(question, corpus=req.corpus)
 
     async def gen():
