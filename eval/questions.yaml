@@ -18,9 +18,11 @@
 # source misses were read the same way. Added: Bulbapedia's own Effect sections for
 # Leftovers, Booster Energy, Heavy-Duty Boots and Regenerator (each passage under the
 # prefix states the effect), and pokedex#Zamazenta (lists Dauntless Shield, its only
-# ability). Rejected on reading: bulbapedia#Choice Scarf § ... Effect (the ingest dropped
-# the linked word: "boosts the Pokémon's  by 50%" never says Speed, and its subsections
-# are glitch notes), learnset#Raging Bolt for "what priority move does it run" (can learn
+# ability). Rejected on reading: bulbapedia#Choice Scarf § ... Effect (re-read after the
+# ingest fix that restored its dropped word "Speed": the section itself now states the
+# effect, but the prefix also accepts its four per-generation subsections, which are
+# glitch and edge-case notes; accepting it needs an exact-match form of expect_source),
+# learnset#Raging Bolt for "what priority move does it run" (can learn
 # is not runs), Smogon Gen 2 analyses for "appears on almost every team" (superlative,
 # usage only), gen9ou_chaos#Great Tusk for "best set" (most-used moves are not a set),
 # and type-chart results for the monotype matchup questions (chart math, not ladder data).
