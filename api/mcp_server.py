@@ -49,8 +49,10 @@ mcp = MCPServer(
         "a definite answer (stats, types, usage numbers, matchups, damage); use "
         "search_corpus for prose (lore, strategy write-ups, item and ability text). "
         "Chain calls when a question needs it: look an entity up first, then use the "
-        "names it returns. State only what the results say; if search_corpus reports "
-        "answerable=false, say the knowledge base does not cover it."),
+        "names it returns. Never answer a Pokemon question from memory, including "
+        "follow-ups and simple type or speed facts: call a tool for every fact, even "
+        "when sure. State only what the results say; if search_corpus reports "
+        "answerable=false, or no tool covers the question, say you don't know."),
 )
 
 Format = Literal["gen9ou", "gen2ou"]
@@ -102,6 +104,12 @@ def _mon(name: str) -> dict[str, Any]:
         hit = mons.get(_fold(cand).strip())
         if hit:
             return hit
+    # a form named the Showdown way: "Ogerpon-Wellspring" is PokeAPI's
+    # "Ogerpon-Wellspring-Mask". Accepted only when exactly one form extends the name.
+    stem = tools._toid(name)
+    longer = [m for m in mons.values() if "-" in name and tools._toid(m["name"]).startswith(stem)]
+    if len(longer) == 1:
+        return longer[0]
     raise ToolError(f"Unknown Pokemon {name!r}."
                     + _suggest(name, [m["name"] for m in mons.values()]))
 
@@ -123,12 +131,21 @@ def _type(name: str) -> str:
 
 
 def _usage_entry(pokemon: str, fmt: str) -> tuple[str, dict[str, Any]]:
-    name = _mon(pokemon)["name"]
+    """The usage record under the name the usage data uses. Showdown and PokeAPI name
+    some forms differently (usage "Ogerpon-Wellspring", dex "Ogerpon-Wellspring-Mask"),
+    so match by id, then by the longest usage name the dex name extends."""
     sets = ou_data.movesets(settings.crystal_battle_path, fmt)
-    if name not in sets:
-        raise ToolError(f"{name} has no usage data in {fmt}: it is unused or not legal "
-                        f"there. usage_rankings lists what is.")
-    return name, sets[name]
+    by_id = {tools._toid(n): n for n in sets}
+    dex = _mon(pokemon)["name"]
+    for cand in (tools._toid(pokemon), tools._toid(dex)):
+        if cand in by_id:
+            return by_id[cand], sets[by_id[cand]]
+    stems = [i for i in by_id if tools._toid(dex).startswith(i) and "-" in by_id[i]]
+    if stems:
+        name = by_id[max(stems, key=len)]
+        return name, sets[name]
+    raise ToolError(f"{dex} has no usage data in {fmt}: it is unused or not legal "
+                    f"there. usage_rankings lists what is.")
 
 
 def _text(passages: list[dict], what: str) -> dict[str, Any]:
@@ -221,6 +238,18 @@ def find_pokemon(
     else:
         hits.sort(key=lambda m: m["name"])
     shown = set(lo) | set(hi) | ({by} if by else set())
+    # a ranking over base forms can be beaten by a Mega or other alternate form
+    # ("highest base Attack": Kartana 181, but Mewtwo-Mega-X 190); say so, not hide it
+    note = None
+    if (by or total) and base_forms_only and hits:
+        alt = find_pokemon(types=types, exact_types=exact_types, ability=ability,
+                           min_stats=min_stats, max_stats=max_stats, base_forms_only=False,
+                           sort_by=sort_by, lowest_first=lowest_first, limit=1)["matches"]
+        if alt and alt[0]["name"] != hits[0]["name"]:
+            key = "base_stat_total" if total else by
+            note = (f"Counting alternate forms (Megas, regional and special forms), the "
+                    f"leader is {alt[0]['name']} ({alt[0][key]}); set base_forms_only=false "
+                    f"to rank all forms.")
     return {"total_matches": len(hits),
             "matches": [{"name": m["name"], "types": m["types"],
                          **{k: m["stats"][k] for k in STATS if k in shown},
@@ -228,6 +257,7 @@ def find_pokemon(
                         for m in hits[:limit or 50]],
             "listed": min(len(hits), limit or 50),
             "scope": "base forms only" if base_forms_only else "all forms",
+            **({"note": note} if note else {}),
             "source": "tool#find_pokemon (PokeAPI base data)"}
 
 
@@ -283,11 +313,14 @@ def usage_rankings(
 
 @mcp.tool()
 def get_move(name: Annotated[str, Field(description="Move name, e.g. 'Make It Rain'")]) -> dict[str, Any]:
-    """A move's type and damage class (physical, special or status). For its power,
-    effect text or who learns it, use search_corpus."""
+    """A move's type, damage class (physical, special or status), base power, accuracy,
+    PP and priority. For its effect text or who learns it, use search_corpus."""
     _log("get_move", name=name)
     n, typ, cls = _move(name)
-    return {"name": n, "type": typ, "damage_class": cls, "source": f"move#{n} (PokeAPI base data)"}
+    st = tools._data()["move_stats"].get(n.lower(), {})
+    return {"name": n, "type": typ, "damage_class": cls, "base_power": st.get("power"),
+            "accuracy": st.get("accuracy"), "pp": st.get("pp"), "priority": st.get("priority", 0),
+            "source": f"move#{n} (PokeAPI base data)"}
 
 
 # ============================================================

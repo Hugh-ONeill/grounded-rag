@@ -74,11 +74,17 @@ def _data():
                   if r["local_language_id"] == EN}
     dmg_class2 = {r["id"]: r["identifier"] for r in rows("move_damage_classes")}
     moves = {}  # lowercase move name -> (Name, type, class)
+    move_stats = {}  # lowercase move name -> power / accuracy / pp / priority
     spread_moves = set()  # hit multiple targets in doubles (0.75x): all-other-pokemon / all-opponents
     for r in rows("moves"):
         name, typ = move_names.get(r["id"]), type_names.get(r["type_id"])
         if name and typ:
             moves[name.lower()] = (name, typ, dmg_class2.get(r["damage_class_id"], "?"))
+            move_stats[name.lower()] = {
+                "power": int(r["power"]) if r.get("power") else None,
+                "accuracy": int(r["accuracy"]) if r.get("accuracy") else None,
+                "pp": int(r["pp"]) if r.get("pp") else None,
+                "priority": int(r["priority"] or 0)}
             if r["target_id"] in ("9", "11"):
                 spread_moves.add(name.lower())
 
@@ -109,7 +115,8 @@ def _data():
     abilities_by_id = {_toid(n): n for n in ability_names.values()}
     items_by_id = {_toid(n): n for n in item_names.values()}
 
-    return {"chart": chart, "mons": mons, "moves": moves, "spread": spread_moves,
+    return {"chart": chart, "mons": mons, "moves": moves, "move_stats": move_stats,
+            "spread": spread_moves,
             "types": sorted(set(type_names.values())),
             "moves_by_id": moves_by_id, "items_by_id": items_by_id,
             "abilities_by_id": abilities_by_id}

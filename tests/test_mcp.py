@@ -167,6 +167,31 @@ def test_stat_superlatives_through_find_pokemon() -> None:
     assert slow[0]["Speed"] <= slow[1]["Speed"]
 
 
+def test_showdown_form_names() -> None:
+    """Usage data says Ogerpon-Wellspring; the dex says Ogerpon-Wellspring-Mask."""
+    for name in ("Ogerpon-Wellspring", "Ogerpon-Wellspring-Mask"):
+        u = m.get_usage(name)
+        assert u["pokemon"] == "Ogerpon-Wellspring" and u["items"][0]["name"] == "Wellspring Mask"
+    assert m.get_pokemon("Ogerpon-Wellspring")["name"] == "Ogerpon-Wellspring-Mask"
+    assert m.get_usage("Landorus-Therian")["pokemon"] == "Landorus-Therian"
+    assert m.get_pokemon("Ogerpon-W")["name"] == "Ogerpon-Wellspring-Mask"  # one form extends it
+    with pytest.raises(ToolError, match="Unknown Pokemon"):
+        m.get_pokemon("Urshifu-Rapid")  # two do (Rapid-Strike and its Gmax): no guess
+
+
+def test_get_move_has_power() -> None:
+    assert m.get_move("Earthquake")["base_power"] == 100
+    assert m.get_move("Earth Power")["base_power"] == 90
+    assert m.get_move("Swords Dance")["base_power"] is None
+    assert m.get_move("Sucker Punch")["priority"] == 1
+
+
+def test_ranking_notes_a_stronger_alternate_form() -> None:
+    top = m.find_pokemon(sort_by="attack", limit=1)
+    assert top["matches"][0]["name"] == "Kartana" and "Mewtwo-Mega-X" in top["note"]
+    assert "note" not in m.find_pokemon(sort_by="attack", limit=1, base_forms_only=False)
+
+
 def test_tool_list() -> None:
     names = {t.name for t in asyncio.run(m.mcp.list_tools())}
     assert names == {"get_pokemon", "find_pokemon", "get_usage", "usage_rankings", "get_move",
