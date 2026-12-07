@@ -314,8 +314,20 @@ The prefixes alone lost the "Sleeping Pokemon" paraphrases: the pokedex identity
 fragment ("Snorlax (Normal-type Pokemon). Sleeping Pokémon.") that embedded too tersely, and
 rewriting it as a sentence fixed that. At `ef_search` 60 the HNSW index's misses depended on
 the order the graph was built in, so two indexes with identical rows disagreed in the full
-eval; 200 removes that for under a millisecond per query. The full eval stayed at 100%
-throughout. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, is statistically
+eval; 200 removed that on this set. The full eval stayed at 100%
+throughout.
+
+Later it turned out the live leg had not been using the index at all, most of the time. The
+vectors are stored out of line (TOAST), so the planner costs a scan of the small main table
+and picks an exact full scan (~42 ms); and because psycopg prepares the query after five runs,
+a cached generic plan sometimes went the other way, so the leg flipped between exact search and
+the index depending on which plan got cached. Forcing the index exposed that `ef_search` 200 is
+not exact after all: "Does Sitrus Berry outperform Oran Berry?" got none of exact search's
+top 8 (the graph walk stalls in another region). Over all 374 eval questions, forced HNSW at
+`ef_search` 1000 (pgvector's maximum, with `iterative_scan` so the monotype filter can't
+starve the leg) matched exact search's top 8 on every question at 9.5 ms against 42 ms, and the
+gold ranks were identical on all 209 recall items. Settings changed mid-transaction don't
+invalidate a cached plan, which also made the first comparison script contradict itself. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, is statistically
 tied with nomic here: each finds 12 top-8 golds the other misses, and the MRR gap (+0.027 to
 nomic) sits well inside its 95% interval (±0.067, paraphrases grouped with their question).
 The corpus phrasing and gold labels were tuned against nomic over months, so a tie is if
