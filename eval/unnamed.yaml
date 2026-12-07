@@ -1,0 +1,150 @@
+# Questions that don't name their entity correctly, so the keyword leg has no clean hook
+# and the vector leg must carry them. Written 2026-12-07 to test whether a stronger
+# embedder (qwen3-embedding vs nomic) gives a practical gain the main eval can't show.
+# The questions and golds were fixed by reading the passages BEFORE any embedder was
+# scored on them, and are not tuned afterward. Same gold rules as questions.yaml:
+# superlatives need the usage doc; plain facts accept any passage that states them.
+#   category       : typo | description | nickname
+#   expect_source  : substring or any-of list, segment-boundary matched (run_eval._src_hit)
+#   expect_keywords: substrings the answer must contain; [] = retrieval-only
+# Not part of run_eval or the pre-push gate.
+
+# ---- Typos: the misspelled name is in no document ----
+- question: "What item does Kingambitt most commonly run in Gen 9 OU?"
+  category: typo
+  expect_source: "gen9ou_chaos#Kingambit"
+  expect_keywords: ["leftovers"]
+
+- question: "What is Gholdingo's most common held item?"
+  category: typo
+  expect_source: "gen9ou_chaos#Gholdengo"
+  expect_keywords: ["balloon"]
+
+- question: "Which item does Dragapul run most often?"
+  category: typo
+  expect_source: "gen9ou_chaos#Dragapult"
+  expect_keywords: ["specs"]
+
+- question: "What item is most common on Landorous-Theriun?"
+  category: typo
+  expect_source: "gen9ou_chaos#Landorus-Therian"
+  expect_keywords: ["helmet"]
+
+- question: "What is the base power of Earthqauke?"
+  category: typo
+  expect_source: "move#Earthquake"
+  expect_keywords: ["100"]
+
+- question: "What does a Citrus Berry do when held?"
+  category: typo
+  expect_source: "item#Sitrus Berry"
+  expect_keywords: []
+
+- question: "What type is Garchmop?"
+  category: typo
+  expect_source: ["pokedex#Garchomp", "gen9ou_chaos#Garchomp"]
+  expect_keywords: ["dragon", "ground"]
+
+- question: "What ability does Zamazneta have in Gen 9 OU?"
+  category: typo
+  expect_source: ["gen9ou_chaos#Zamazenta", "smogon#Zamazenta (gen9ou)"]
+  expect_keywords: ["dauntless"]
+
+- question: "What are the best checks to Great Tuks?"
+  category: typo
+  expect_source: "gen9ou_chaos#Great Tusk"
+  expect_keywords: []
+
+# ---- Descriptions: the entity is described, never named ----
+- question: "Which Pokemon's body is made of 1,000 coins?"
+  category: description
+  expect_source: ["pokedex#Gholdengo", "bulbapedia#Gholdengo (Pokémon) § Biology"]
+  expect_keywords: ["gholdengo"]
+
+- question: "Which Pokemon launches the babies in its horns at opponents like missiles?"
+  category: description
+  expect_source: ["pokedex#Dragapult", "bulbapedia#Dragapult (Pokémon) § Biology"]
+  expect_keywords: ["dragapult"]
+
+- question: "Which huge Pokemon sleeps so deeply that only a Poke Flute can wake it?"
+  category: description
+  expect_source: "bulbapedia#Snorlax (Pokémon)"
+  expect_keywords: ["snorlax"]
+
+- question: "Which berry restores a quarter of max HP once the holder drops to half health?"
+  category: description
+  expect_source: "item#Sitrus Berry"
+  expect_keywords: ["sitrus"]
+
+- question: "What held item adds 30% damage but costs 10% HP per attack?"
+  category: description
+  expect_source: "item#Life Orb"
+  expect_keywords: ["life orb"]
+
+- question: "Which ability lets a Pokemon survive any hit from full HP with 1 HP left?"
+  category: description
+  expect_source: "ability#Sturdy"
+  expect_keywords: ["sturdy"]
+
+- question: "What held item lets a Pokemon at full HP survive one hit that would knock it out?"
+  category: description
+  expect_source: "item#Focus Sash"
+  expect_keywords: ["sash"]
+
+# Eelevate's passage states the same immunity (it floats), so it is an equally right answer
+- question: "Which ability makes a Pokemon float so that Ground moves miss it?"
+  category: description
+  expect_source: ["ability#Levitate", "ability#Eelevate"]
+  expect_keywords: []
+
+- question: "Which held item boosts Special Attack by 50% but locks the holder into one move?"
+  category: description
+  expect_source: "item#Choice Specs"
+  expect_keywords: ["specs"]
+
+- question: "Which Pokemon commands an army of Pawniard and Bisharp?"
+  category: description
+  expect_source: ["pokedex#Kingambit", "bulbapedia#Kingambit (Pokémon) § Biology"]
+  expect_keywords: ["kingambit"]
+
+- question: "Which legendary Pokemon of Galar worked together with a king of the people to save the region?"
+  category: description
+  expect_source: ["pokedex#Zamazenta", "bulbapedia#Zamazenta (Pokémon) § Biology"]
+  expect_keywords: ["zamazenta"]
+
+# ---- Nicknames: community shorthand. None occur in the corpus as the name, except
+# "Gambit" (only as the move Final Gambit) and "Chomp"/"Pult" (rare strays) ----
+- question: "What does Lando-T most commonly hold in Gen 9 OU?"
+  category: nickname
+  expect_source: "gen9ou_chaos#Landorus-Therian"
+  expect_keywords: ["helmet"]
+
+- question: "What is Pult's most common item?"
+  category: nickname
+  expect_source: "gen9ou_chaos#Dragapult"
+  expect_keywords: ["specs"]
+
+- question: "What item does Gambit run most often in OU?"
+  category: nickname
+  expect_source: "gen9ou_chaos#Kingambit"
+  expect_keywords: ["leftovers"]
+
+- question: "What is the most common item on Ttar in Gen 9 OU?"
+  category: nickname
+  expect_source: "gen9ou_chaos#Tyranitar"
+  expect_keywords: ["smooth"]
+
+- question: "What item does Chomp hold most often in OU?"
+  category: nickname
+  expect_source: "gen9ou_chaos#Garchomp"
+  expect_keywords: ["helmet"]
+
+- question: "What's the most used item on GKing?"
+  category: nickname
+  expect_source: "gen9ou_chaos#Slowking-Galar"
+  expect_keywords: ["boots"]
+
+- question: "What item does Zama run most in Gen 9 OU?"
+  category: nickname
+  expect_source: "gen9ou_chaos#Zamazenta"
+  expect_keywords: ["leftovers"]
