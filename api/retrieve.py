@@ -84,22 +84,47 @@ def _question_rare_terms(question: str, allow_monotype: bool = True) -> list[str
 _ACCENT_VARIANTS = {"pokemon": "pokémon", "poke": "poké"}
 
 
+# (table version, allow_monotype, phrase) -> number of chunks containing the phrase
+_phrase_df_cache: dict[tuple[tuple[int, int], bool, str], int] = {}
+
+
+def _phrase_df(conn, tsq: str, allow_monotype: bool) -> int:
+    key = (_table_version(conn), allow_monotype, tsq)
+    if key not in _phrase_df_cache:
+        filt = "" if allow_monotype else f"AND {_NOT_MONO}"
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT count(*) FROM chunks WHERE {_TSV} @@ %s::tsquery {filt}", (tsq,))
+            _phrase_df_cache[key] = cur.fetchone()[0]
+    return _phrase_df_cache[key]
+
+
 def _phrase_queries(conn, question: str, allow_monotype: bool = True) -> list[str]:
-    """Adjacent-bigram phrase queries: the fallback IDF for questions made entirely
-    of common words. No unigram in "the Sleeping Pokemon" survives the df ceiling
-    (sleep 2376, pokemon 2179 vs ceiling 1130), but the PHRASE 'sleep <-> pokemon'
-    is highly selective. Returns tsquery strings (already-stemmed lexeme form)."""
-    words = re.findall(r"[a-z0-9'’é-]+", question.lower())
-    df, _ = _lexeme_df(conn, allow_monotype)
-    out = []
+    """Adjacent-bigram phrase queries: IDF for runs of common words. No unigram in
+    "the Sleeping Pokemon" survives the df ceiling (sleep 2376, pokemon 2179 vs ceiling
+    1130), but the PHRASE 'sleep <-> pokemon' is highly selective. A phrase is kept when
+    both its lexemes are too common to search alone and the phrase itself passes the
+    same df ceiling a unigram must. Returns tsquery strings (already-stemmed lexemes).
+
+    These used to be a fallback for questions with no rare unigram at all. But a
+    question can have a rare word that is not about the entity: "which Pokemon gets the
+    nickname 'the Sleeping Pokemon'" searched for nicknam / tell / get and never tried
+    the phrase, so the answer hung on the vector leg alone (rank 56 of 60, then 70 after
+    a re-ingest). Now the keyword leg searches rare words AND rare phrases."""
+    # quotes around a quoted name are not part of the word ("'the", "pokemon'")
+    words = [w.strip("'’") for w in re.findall(r"[a-z0-9'’é-]+", question.lower())]
+    df, doc_count = _lexeme_df(conn, allow_monotype)
+    ceiling = max(2, int(KW_MAX_DF * doc_count))
+    out: list[str] = []
     for a, b in zip(words, words[1:]):
         for va, vb in {(a, b), (_ACCENT_VARIANTS.get(a, a), _ACCENT_VARIANTS.get(b, b))}:
             with conn.cursor() as cur:
                 cur.execute("SELECT phraseto_tsquery('english', %s)::text", (f"{va} {vb}",))
                 tsq = cur.fetchone()[0]
-            # keep only true two-lexeme phrases whose lexemes both exist in the corpus
+            # true two-lexeme phrases of words too common to search on their own
             lexs = re.findall(r"'([^']+)'", tsq)
-            if "<->" in tsq and len(lexs) == 2 and all(l in df for l in lexs) and tsq not in out:
+            if ("<->" in tsq and len(lexs) == 2 and tsq not in out
+                    and all(df.get(l, 0) > ceiling for l in lexs)
+                    and 0 < _phrase_df(conn, tsq, allow_monotype) <= ceiling):
                 out.append(tsq)
     return out
 
@@ -165,37 +190,42 @@ def _vector_query(where: str, params: list, k: int) -> list[dict]:
 
 def _keyword_leg(question: str, k: int, corpus: str | None, allow_monotype: bool = True,
                  terms: list[str] | None = None) -> list[dict]:
-    """Keyword leg: top-k chunks by weighted full-text rank over the question's
-    rarest terms (OR-semantics: comparisons name several entities, and no doc
-    contains them all). Only rare terms are searched (df ceiling), which is the
-    IDF that Postgres ts_rank lacks; with common terms excluded, repetition
-    flooding is gone and no length normalization is needed."""
+    """Keyword leg: top-k chunks by full-text rank over the question's rarest terms
+    (OR-semantics: comparisons name several entities, and no doc contains them all).
+    Only rare terms are searched (df ceiling), plus rare phrases of common words.
+
+    Order is IDF-weighted: each term's ts_rank times ln(N / df), summed. Plain ts_rank
+    scores a hit on any searched term alike, so in "which Pokemon gets the nickname 'the
+    Sleeping Pokemon'" the 729 chunks containing "get" buried the 26 containing the
+    phrase "Sleeping Pokémon" (gold at rank 235). kw_rank stays the unweighted ts_rank
+    of the whole query: the gate's keyword signal and its threshold are fitted to it."""
     with pooled() as conn:
         if terms is None:
             terms = _rare_terms(conn, question, allow_monotype)
-        if terms:
-            tsq = " | ".join(terms)
-            tsq_expr = "to_tsquery('english', %s)"
-        else:
-            # every unigram is too common to search: fall back to adjacent-word
-            # phrases, whose adjacency supplies the selectivity the words lack
-            phrases = _phrase_queries(conn, question, allow_monotype)
-            if not phrases:
-                return []
-            tsq = " | ".join(f"({p})" for p in phrases)
-            tsq_expr = "%s::tsquery"
+        df, doc_count = _lexeme_df(conn, allow_monotype)
+        # (tsquery text, document frequency) per searched unit
+        units = [(t, df.get(t, 1)) for t in terms]
+        units += [(f"({p})", _phrase_df(conn, p, allow_monotype))
+                  for p in _phrase_queries(conn, question, allow_monotype)]
+        if not units:
+            return []
+        tsq = " | ".join(u for u, _ in units)
+        tsq_expr = "to_tsquery('english', %s)"
+        idf_rank = " + ".join(f"%s * ts_rank({_TSV}, {tsq_expr})" for _ in units)
+        idf_params = [x for u, n in units for x in (math.log(doc_count / max(n, 1)), u)]
         where = "AND corpus = %s" if corpus else ""
         if not allow_monotype:
             where += f" AND {_NOT_MONO}"
-        params = [tsq, tsq] + ([corpus] if corpus else []) + [k]
+        params = [tsq, *idf_params, tsq] + ([corpus] if corpus else []) + [k]
         with conn.cursor() as cur:
             cur.execute(
                 f"""
                 SELECT id, corpus, source, title, content,
-                       ts_rank({_TSV}, {tsq_expr}) AS kw_rank
+                       ts_rank({_TSV}, {tsq_expr}) AS kw_rank,
+                       {idf_rank} AS idf_rank
                 FROM chunks
                 WHERE {_TSV} @@ {tsq_expr} {where}
-                ORDER BY kw_rank DESC, id  -- id breaks ties at the LIMIT cutoff deterministically
+                ORDER BY idf_rank DESC, id  -- id breaks ties at the LIMIT cutoff deterministically
                 LIMIT %s
                 """,
                 params,
