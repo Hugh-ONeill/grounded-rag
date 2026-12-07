@@ -24,6 +24,61 @@ BLOCKED_SECTIONS = {
 }
 
 
+# Inline link templates render as a word in the sentence; deleting them left holes in
+# 2,031 of 13,827 chunks ("boosts the Pokémon's  by 50%": the Choice Scarf page never
+# said Speed). Each group below is how Bulbapedia renders that family. Anything not
+# listed (infoboxes, navigation, styling) is still dropped.
+#   first argument is the text:  {{stat|Speed}} -> Speed
+_T_FIRST = {"m", "p", "a", "t", "i", "type", "msp", "obp", "tt", "stat", "status", "adv", "an",
+            "tc", "ga", "rf", "egg", "to", "ci", "gdis", "tcg", "ma", "pkmn2", "mas", "sk",
+            "ka", "si", "evostone", "ball", "cont", "char", "pmd", "mov", "wi", "sync",
+            "weather", "mangaarc", "ppm", "safari", "jo", "un", "poko"}
+#   the last argument is the display text when one is given:  {{wp|Evergreen|evergreen tree}}
+_T_LAST = {"wp", "cat", "form", "sbw", "dl", "pkmn", "bp", "smw", "fb", "ho", "vg", "fd", "go",
+           "st", "sleep"}
+#   a fixed word before the first argument:  {{gen|V}} -> Generation V
+_T_PREFIX = {"g": "Pokémon ", "game": "Pokémon ", "gen": "Generation ", "rt": "Route ",
+             "ap": "Ash's ", "v2": "Pokémon ", "me": "Mega "}
+#   a fixed word after the first argument:  {{b|Chesto}} -> Chesto Berry
+_T_SUFFIX = {"b": " Berry", "egg3": " Egg Group"}
+#   no arguments, a fixed rendering
+_T_CONST = {"ash": "Ash", "player": "player", "shiny": "Shiny", "trt": "Team Rocket",
+            "tera": "Tera", "mtr": "Meowth", "pdollar": "$", "ashfr": "his friends",
+            "lgpe": "Pokémon: Let's Go, Pikachu! and Let's Go, Eevee!",
+            "b2w2": "Pokémon Black 2 and White 2", "aniseries": "Pokémon the Series",
+            "abilities": "Abilities", "berries": "Berries", "gary": "Gary", "steven": "Steven",
+            "ashcl": "his classmates"}
+
+
+def _template(m: re.Match) -> str:
+    """One innermost {{template|args}} as the text Bulbapedia shows for it, or "" for
+    templates that are not part of the sentence."""
+    name, *args = (a.strip() for a in m.group(1).split("|"))
+    name = name.lower()
+    args = [a for a in args if a and "=" not in a]   # positional only
+    if name in _T_CONST:
+        return _T_CONST[name]
+    if not args:
+        return ""
+    if name in _T_FIRST:
+        return args[0]
+    if name in _T_LAST:
+        return args[-1]
+    if name in _T_PREFIX:
+        return _T_PREFIX[name] + args[0]
+    if name in _T_SUFFIX:
+        return args[0] + _T_SUFFIX[name]
+    if name == "2v2":                                 # {{2v2|FireRed|LeafGreen}}
+        return "Pokémon " + " and ".join(args[:2])
+    if name == "2t":                                  # {{2t|Grass|Ice}} -> Grass/Ice
+        return "/".join(args[:2])
+    if name == "tp":                                  # {{TP|Ash|Infernape}} -> Ash's Infernape
+        return f"{args[0]}'s {args[1]}" if len(args) > 1 else args[0]
+    if name == "game2":                               # {{game2|Gold|Silver|Crystal}}
+        return "Pokémon " + ", ".join(args)
+    return ""
+
+
 def _clean(text: str) -> str:
     """Wikitext -> plain prose. Imperfect by design; good enough to embed."""
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
@@ -31,12 +86,9 @@ def _clean(text: str) -> str:
     text = re.sub(r"<ref[^>]*>.*?</ref>", "", text, flags=re.S)
     text = re.sub(r"\{\|.*?\|\}", "", text, flags=re.S)          # tables
     text = re.sub(r"\[\[(?:File|Image):[^\]]*\]\]", "", text)
-    # inline entity templates keep their display text: {{m|Earthquake}} -> Earthquake
+    # innermost templates first, so nested ones resolve from the inside out
     for _ in range(4):
-        text = re.sub(r"\{\{(?:m|p|a|t|i|type|MSP|OBP)\|([^{}|]+)(?:\|[^{}]*)?\}\}",
-                      r"\1", text)
-        text = re.sub(r"\{\{tt\|([^{}|]+)\|[^{}]*\}\}", r"\1", text)
-        text = re.sub(r"\{\{[^{}]*\}\}", "", text)               # everything else
+        text = re.sub(r"\{\{([^{}]*)\}\}", _template, text)
     text = re.sub(r"\[\[[^\]|]*\|([^\]]+)\]\]", r"\1", text)
     text = re.sub(r"\[\[([^\]]+)\]\]", r"\1", text)
     text = re.sub(r"'{2,}", "", text)
