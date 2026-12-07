@@ -327,7 +327,14 @@ top 8 (the graph walk stalls in another region). Over all 374 eval questions, fo
 `ef_search` 1000 (pgvector's maximum, with `iterative_scan` so the monotype filter can't
 starve the leg) matched exact search's top 8 on every question at 9.5 ms against 42 ms, and the
 gold ranks were identical on all 209 recall items. Settings changed mid-transaction don't
-invalidate a cached plan, which also made the first comparison script contradict itself. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, is statistically
+invalidate a cached plan, which also made the first comparison script contradict itself.
+
+The reranker was the other half of the latency. A larger batch size, the obvious first guess,
+made it slower. Profiling showed fp32 matrix multiplies at MiniLM's small layer shapes run at
+about 2 TFLOPS on the R9700 (large ones reach 15), so scoring ~95 candidates took ~250 ms. In
+fp16 it takes ~25 ms, and over 40 real candidate sets the scores moved at most 0.0024 with no
+change to any top 8; the gate bands moved by 0.001 and the full eval stayed at 100%. With the
+forced HNSW index, retrieval went from a 307 ms median per question to 55 ms. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, is statistically
 tied with nomic here: each finds 12 top-8 golds the other misses, and the MRR gap (+0.027 to
 nomic) sits well inside its 95% interval (±0.067, paraphrases grouped with their question).
 The corpus phrasing and gold labels were tuned against nomic over months, so a tie is if
