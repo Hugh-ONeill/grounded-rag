@@ -22,6 +22,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from llm import answer_stream  # noqa: E402
+from names import resolve_names  # noqa: E402
 from retrieve import POOL, passes_threshold, retrieve  # noqa: E402
 from router import _MONOTYPE, _TYPE_TEAM, route  # noqa: E402
 from eval.run_eval import _src_hit, _squash  # noqa: E402
@@ -29,7 +30,9 @@ from eval.vector_recall import _rank  # noqa: E402
 
 
 async def _score(item: dict[str, Any], verbose: bool) -> dict[str, Any]:
-    q = item["question"]
+    # as /ask does: names resolved first, so the vector leg and the answer prompt see
+    # the corrected question too
+    q = resolve_names(item["question"])
     passages = await route(q)
     gated = passes_threshold(passages)
     hit = gated and _src_hit(item, passages)
@@ -41,7 +44,7 @@ async def _score(item: dict[str, Any], verbose: bool) -> dict[str, Any]:
         answer_ok = all(_squash(k) in _squash(answer) for k in item["expect_keywords"])
         if verbose:
             print(f"    {answer.strip()[:300]!r}")
-    return {"question": q, "category": item["category"], "hit": hit, "gated": gated,
+    return {"question": item["question"], "resolved": q, "category": item["category"], "hit": hit, "gated": gated,
             "vec_rank": vec, "answer_ok": answer_ok,
             "top3": [p["source"] for p in passages[:3]]}
 

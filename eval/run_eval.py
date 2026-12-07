@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from retrieve import passes_threshold
 from router import route, find_entity_names   # noqa: E402
 from llm import answer_stream, condense_question    # noqa: E402
+from names import resolve_names    # noqa: E402
 
 
 # A match must end on a segment boundary. The substring rule exists so
@@ -116,6 +117,7 @@ async def main():
         q = item["question"]
         if item.get("history"):
             q = await condense_question(q, item["history"])
+        q = resolve_names(q)  # as /ask does, so the answer prompt sees the same question
         passages = await route(q, corpus=item.get("corpus"))
 
         # phrasing robustness: reworded variants must land on the same source, or,
