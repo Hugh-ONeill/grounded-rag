@@ -42,7 +42,11 @@
   # Tera Fairy (35.9%); Steel is 2x on Fairy
   expect: [["Fairy"], ["yes", "weak", "super effective"]]
 
-- question: "How effective is Dragapult's most common move against Kingambit?"
+# Reworded 2026-12-07 from "How effective is Dragapult's most common move against
+# Kingambit?": the agent read "how effective" as plain English and answered with a
+# correct damage roll (U-turn 18-26%), which never states the type effectiveness this
+# question is here to test. Expected answer unchanged.
+- question: "Is Dragapult's most common move super effective, neutral or resisted against Kingambit?"
   category: two_hop
   # U-turn (73.7%), Bug: 2x on Dark, 0.5x on Steel -> neutral
   expect: [["U-turn"], ["neutral", "1x", "normal effectiveness", "regular"]]
