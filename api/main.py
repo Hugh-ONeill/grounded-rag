@@ -1,6 +1,8 @@
 """FastAPI app: /health, /ask (streaming, cited). Wiring is done; tune the behavior."""
 import asyncio
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any, Literal
 
 import httpx
@@ -20,7 +22,24 @@ from llm import answer_stream, condense_question
 
 REFUSAL = "I don't know based on the available sources."
 
-app = FastAPI(title="grounded-rag")
+async def _warm() -> None:
+    """Load the reranker, the name tables and the embedder before the first question:
+    cold, the first /ask after a restart took ~6 s instead of ~50 ms. Runs in the
+    background so the server starts at once; a failure only costs the warm-up."""
+    try:
+        await route("What does Leftovers do?")
+    except Exception as e:
+        print(f"warm-up skipped: {e!r}")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    task = asyncio.create_task(_warm())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="grounded-rag", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
