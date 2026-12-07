@@ -46,6 +46,13 @@ def test_find_pokemon_matches_gold(args: dict[str, Any], total: int, names: list
     assert set(names) <= {r["name"] for r in out["matches"]}
 
 
+def test_stat_keys_need_no_spaces() -> None:
+    """Gemma cannot emit an object key with a space; every spelling means the same."""
+    for key in ("special_attack", "Special Attack", "SpA", "sp_atk"):
+        assert m.find_pokemon(types=["Water"], min_stats={key: 121})["total_matches"] == 8
+    assert m.find_pokemon(types=["Ghost"], sort_by="speed")["matches"][0]["name"] == "Dragapult"
+
+
 def test_find_pokemon_counts_past_the_limit() -> None:
     out = m.find_pokemon(types=["Water"], limit=5)
     assert out["listed"] == 5 and out["total_matches"] > 100

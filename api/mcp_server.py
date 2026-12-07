@@ -15,6 +15,7 @@ Run:  mounted at /mcp by main.py (Streamable HTTP), or
 import difflib
 import json
 import logging
+import re
 import sys
 from typing import Annotated, Any, Literal
 
@@ -55,7 +56,29 @@ mcp = MCPServer(
 Format = Literal["gen9ou", "gen2ou"]
 CORPORA = ["bulbapedia", "smogon", "pokeapi", "crystal_battle"]
 STATS = ["HP", "Attack", "Defense", "Special Attack", "Special Defense", "Speed"]
-Stat = Literal["HP", "Attack", "Defense", "Special Attack", "Special Defense", "Speed"]
+# Argument keys are space-free (hp, attack, defense, special_attack, special_defense,
+# speed): Gemma's tool-call syntax cannot carry an object key containing a space, so
+# {"Special Attack": 121} never reached the server (Ollama returned a parse error on
+# every attempt). Spaced, cased and abbreviated forms are still accepted.
+STAT_KEYS = "hp, attack, defense, special_attack, special_defense, speed"
+_STAT_ALIASES = {"hp": "HP", "attack": "Attack", "atk": "Attack", "defense": "Defense",
+                 "def": "Defense", "specialattack": "Special Attack", "spatk": "Special Attack",
+                 "spa": "Special Attack", "specialdefense": "Special Defense",
+                 "spdef": "Special Defense", "speed": "Speed", "spe": "Speed"}
+# "spd" is deliberately absent: it is written for both Speed and Special Defense
+
+
+def _stat(key: str) -> str:
+    hit = _STAT_ALIASES.get(re.sub(r"[^a-z]", "", key.lower()))
+    if not hit:
+        raise ToolError(f"Unknown stat {key!r}. Stats: {STAT_KEYS}.")
+    return hit
+
+
+def _stats(d: dict[str, int]) -> dict[str, int]:
+    """A stat-keyed argument with canonical names; zero and empty entries dropped
+    (models fill unused optionals with 0)."""
+    return {_stat(k): v for k, v in d.items() if v}
 
 # ============================================================
 # VALIDATION
@@ -140,10 +163,10 @@ def find_pokemon(
     types: Annotated[list[str], Field(description="Types the Pokemon must ALL have; one for 'Water-type', two for a dual type. Empty = any.")] = [],
     exact_types: Annotated[bool, Field(description="True = its types are exactly `types` (use for 'Steel/Flying dual types').")] = False,
     ability: Annotated[str, Field(description="An ability it can have. Empty = any.")] = "",
-    min_stats: Annotated[dict[str, int], Field(description="Inclusive lower bounds by base stat, e.g. {'Speed': 101} for 'Speed over 100'. Keys: HP, Attack, Defense, Special Attack, Special Defense, Speed.")] = {},
-    max_stats: Annotated[dict[str, int], Field(description="Inclusive upper bounds by base stat.")] = {},
+    min_stats: Annotated[dict[str, int], Field(description=f"Inclusive lower bounds by base stat, e.g. {{'speed': 101}} for 'Speed over 100'. Keys: {STAT_KEYS}.")] = {},
+    max_stats: Annotated[dict[str, int], Field(description=f"Inclusive upper bounds by base stat, same keys.")] = {},
     base_forms_only: Annotated[bool, Field(description="True = skip Megas, regional and other alternate forms (the usual meaning of 'how many Pokemon').")] = True,
-    sort_by: Annotated[str, Field(description="A base stat to sort by, highest first. Empty = alphabetical.")] = "",
+    sort_by: Annotated[str, Field(description=f"A base stat to sort by, highest first ({STAT_KEYS}). Empty = alphabetical.")] = "",
     limit: Annotated[int, Field(description="How many matches to list; total_matches always counts all of them.")] = 50,
 ) -> dict[str, Any]:
     """Filter the whole Pokedex and COUNT the matches. The only reliable way to answer
@@ -152,16 +175,12 @@ def find_pokemon(
     _log("find_pokemon", types=types, exact_types=exact_types, ability=ability,
          min_stats=min_stats, max_stats=max_stats, base_forms_only=base_forms_only)
     want = [_type(t) for t in types if t.strip()]
-    for bounds in (min_stats, max_stats):
-        for k in bounds:
-            if k not in STATS:
-                raise ToolError(f"Unknown stat {k!r}. Stats: {', '.join(STATS)}.")
+    lo, hi = _stats(min_stats), _stats(max_stats)
+    by = _stat(sort_by) if sort_by.strip() else ""
     abil = _fold(ability).strip()
     if abil and abil not in {_fold(a) for m in tools.known_pokemon().values() for a in m["abilities"]}:
         raise ToolError(f"No Pokemon has an ability named {ability!r}."
                         + _suggest(ability, sorted({a for m in tools.known_pokemon().values() for a in m["abilities"]})))
-    if sort_by and sort_by not in STATS:
-        raise ToolError(f"Unknown stat {sort_by!r}. Stats: {', '.join(STATS)}.")
     hits = []
     for m in tools.known_pokemon().values():
         if not m["stats"] or (base_forms_only and not m["default"]):
@@ -170,13 +189,13 @@ def find_pokemon(
             continue
         if abil and abil not in {_fold(a) for a in m["abilities"]}:
             continue
-        if any(m["stats"].get(k, 0) < v for k, v in min_stats.items() if v):
+        if any(m["stats"].get(k, 0) < v for k, v in lo.items()):
             continue
-        if any(m["stats"].get(k, 0) > v for k, v in max_stats.items() if v):
+        if any(m["stats"].get(k, 0) > v for k, v in hi.items()):
             continue
         hits.append(m)
-    hits.sort(key=(lambda m: -m["stats"].get(sort_by, 0)) if sort_by else (lambda m: m["name"]))
-    shown = set(min_stats) | set(max_stats) | ({sort_by} if sort_by else set())
+    hits.sort(key=(lambda m: -m["stats"].get(by, 0)) if by else (lambda m: m["name"]))
+    shown = set(lo) | set(hi) | ({by} if by else set())
     return {"total_matches": len(hits),
             "matches": [{"name": m["name"], "types": m["types"],
                          **{k: m["stats"][k] for k in STATS if k in shown}} for m in hits[:limit or 50]],
@@ -289,10 +308,10 @@ def damage_calc(
     defender: Annotated[str, Field(description="Defending Pokemon")],
     attacker_item: Annotated[str, Field(description="e.g. 'Choice Band'. Empty = none.")] = "",
     defender_item: Annotated[str, Field(description="e.g. 'Assault Vest'. Empty = none.")] = "",
-    attacker_boosts: Annotated[dict[str, int], Field(description="Stat stages, e.g. {'Attack': 2} after Swords Dance. Empty = none.")] = {},
+    attacker_boosts: Annotated[dict[str, int], Field(description=f"Stat stages, e.g. {{'attack': 2}} after Swords Dance. Keys: {STAT_KEYS}. Empty = none.")] = {},
     defender_boosts: Annotated[dict[str, int], Field(description="Stat stages on the defender. Empty = none.")] = {},
-    attacker_evs: Annotated[dict[str, int], Field(description="e.g. {'Attack': 252}. Empty = 0 EVs.")] = {},
-    defender_evs: Annotated[dict[str, int], Field(description="e.g. {'HP': 252, 'Defense': 252}. Empty = 0 EVs.")] = {},
+    attacker_evs: Annotated[dict[str, int], Field(description="e.g. {'attack': 252}. Empty = 0 EVs.")] = {},
+    defender_evs: Annotated[dict[str, int], Field(description="e.g. {'hp': 252, 'defense': 252}. Empty = 0 EVs.")] = {},
     attacker_burned: Annotated[bool, Field(description="Attacker is burned (halves physical damage)")] = False,
     attacker_tera: Annotated[str, Field(description="Attacker's Tera type if Terastallized. Empty = not.")] = "",
     defender_tera: Annotated[str, Field(description="Defender's Tera type if Terastallized. Empty = not.")] = "",
@@ -311,17 +330,13 @@ def damage_calc(
 
     def mods(item: str, boosts: dict[str, int], evs: dict[str, int], tera: str,
              burned: bool = False) -> dict[str, Any]:
-        for d in (boosts, evs):
-            for k in d:
-                if k not in STATS:
-                    raise ToolError(f"Unknown stat {k!r}. Stats: {', '.join(STATS)}.")
         m: dict[str, Any] = {}
         if item.strip():
             m["item"] = item.strip()
-        if any(boosts.values()):
-            m["boosts"] = {k: v for k, v in boosts.items() if v}
-        if any(evs.values()):
-            m["evs"] = {k: v for k, v in evs.items() if v}
+        if _stats(boosts):
+            m["boosts"] = _stats(boosts)
+        if _stats(evs):
+            m["evs"] = _stats(evs)
         if tera.strip():
             m["tera"] = _type(tera)
         if burned:
