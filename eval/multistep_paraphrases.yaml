@@ -1,0 +1,120 @@
+# Paraphrases of the multi-step gold questions (eval/multistep.yaml), generated
+# 2026-12-07 with eval/gen_paraphrases.py's prompt and entity guard and FROZEN by
+# commit. Written to disk unread, before the router's multi-step shape rules
+# (router.needs_agent) existed: those rules were written against the 23 originals
+# only, so this file is their out-of-sample test. Scored by run_multistep
+# against the original's expect groups.
+
+- question: Is the most used Pokemon in Gen 9 OU weak to Water?
+  paraphrases:
+  - Does the top meta Pokemon in Gen 9 OU have a weakness to Water?
+  - Is the Water type effective against the most frequent Pokemon in Gen 9 OU?
+  - Check if the most popular Pokemon in Gen 9 OU takes super effective damage from Water.
+- question: Does Kingambit's most common teammate in Gen 9 OU outspeed Garchomp?
+  paraphrases:
+  - In Gen 9 OU, is Garchomp faster than the most frequent Kingambit partner?
+  - Is the top teammate for Kingambit in Gen 9 OU slower than Garchomp?
+  - Does Garchomp have a higher speed stat than Kingambit's most popular teammate in Gen 9 OU?
+- question: Is Kingambit's top statistical counter in Gen 9 OU faster than Kingambit?
+  paraphrases:
+  - In Gen 9 OU, does the best statistical counter to Kingambit have a higher speed than Kingambit?
+  - Does Kingambit's main statistical counter in Gen 9 OU possess more speed than Kingambit?
+- question: Which of Great Tusk's two most common moves hits Gholdengo super effectively?
+  paraphrases:
+  - Out of the two most frequent moves used by Great Tusk, which one deals super effective damage to Gholdengo?
+  - Identify which of Great Tusk's two top moves is super effective against Gholdengo.
+  - Between Great Tusk's two most common moves, which one hits Gholdengo for super effective damage?
+- question: Is Gholdengo's most common Tera type weak to Steel-type moves?
+  paraphrases:
+  - Does Gholdengo's most frequent Tera type take extra damage from Steel-type moves?
+  - Does the most popular Tera type for Gholdengo have a weakness to Steel-type?
+  - Is Gholdengo vulnerable to Steel-type attacks when using its most common Tera type?
+- question: Is Dragapult's most common move super effective, neutral or resisted against Kingambit?
+  paraphrases:
+  - Does Kingambit take super effective, neutral, or resisted damage from Dragapult's most frequent move?
+  - 'What is the effectiveness of Dragapult''s most used move against Kingambit: super effective, neutral, or resisted?'
+  - Check if Kingambit resists, takes neutral damage from, or is super effective to Dragapult's most common move.
+- question: Does Garchomp's most common move hit Gholdengo super effectively?
+  paraphrases:
+  - Is Garchomp's most frequent move super effective against Gholdengo?
+  - Does Gholdengo take super effective damage from Garchomp's most used move?
+  - Is the most common move in Garchomp's moveset super effective when hitting Gholdengo?
+- question: What is the base Speed of the second most used Pokemon in Gen 9 OU?
+  paraphrases:
+  - In Gen 9 OU, how much base Speed does the Pokemon ranked second in usage have?
+  - Identify the base Speed stat for the number two most popular Pokemon in Gen 9 OU.
+  - What's the base Speed of the Pokemon that is the second most frequent pick in Gen 9 OU?
+- question: Is the third most used Pokemon in Gen 9 OU faster than the most used one?
+  paraphrases:
+  - 'Compare the speed of the #1 most used Pokemon in Gen 9 OU to the third most used Pokemon.'
+  - Does the third most popular Pokemon in Gen 9 OU have a higher speed stat than the top used one?
+  - Is the Pokemon ranked third in usage for Gen 9 OU outspeeding the most used Pokemon?
+- question: Does Iron Valiant's top statistical counter in Gen 9 OU resist Moonblast?
+  paraphrases:
+  - Is the best statistical counter to Iron Valiant in Gen 9 OU resistant to Moonblast?
+  - Does the highest-stat counter for Iron Valiant in Gen 9 OU have a resistance to Moonblast?
+  - In Gen 9 OU, is Moonblast resisted by Iron Valiant's premier statistical counter?
+- question: Is Make It Rain effective against Gholdengo's top statistical counter in Gen 9 OU?
+  paraphrases:
+  - In Gen 9 OU, does Make It Rain do good damage to the best statistical counter for Gholdengo?
+  - Will Make It Rain be effective when facing Gholdengo's top statistical counter in Gen 9 OU?
+- question: How many Ghost-type Pokemon have a base Speed over 100, not counting Megas or alternate forms?
+  paraphrases:
+  - Excluding Megas and alternate forms, how many Ghost-type Pokemon possess a base Speed greater than 100?
+  - What is the count of Ghost-type Pokemon with a base Speed above 100, if you don't include alternate forms or Megas?
+  - Aside from Megas and alternate forms, how many Pokemon of the Ghost-type feature a base Speed stat exceeding 100?
+- question: Which Pokemon are Steel/Flying dual types, not counting alternate forms?
+  paraphrases:
+  - Excluding alternate forms, which Pokemon have a Steel/Flying typing?
+  - List the Pokemon that are both Steel and Flying types, but don't include any different forms.
+  - Apart from alternate forms, which Pokemon possess the Steel/Flying dual type?
+- question: How many Water-type Pokemon have a base Special Attack above 120, not counting Megas or alternate forms?
+  paraphrases:
+  - Excluding Megas and alternate forms, how many Water-type Pokemon possess a base Special Attack greater than 120?
+  - Which Water-type Pokemon have a base Special Attack over 120, if we ignore alternate forms and Megas?
+  - Identify the number of Water-type Pokemon with a base Special Attack higher than 120, omitting any Megas or alternate forms.
+- question: How many Fairy-type Pokemon have a base HP of 100 or more, not counting alternate forms?
+  paraphrases:
+  - Excluding different forms, how many Fairy-type Pokemon possess a base HP stat of at least 100?
+  - What is the total count of Fairy-type Pokemon with 100+ base HP, ignoring any alternate forms?
+  - Counting only unique species and ignoring alternate forms, how many Fairy-type Pokemon have a base HP of 100 or higher?
+- question: Which Fire-type Pokemon have both base Attack and base Speed over 100, not counting Megas or alternate forms?
+  paraphrases:
+  - Ignoring Megas and alternate forms, which Fire-type Pokemon possess base Attack and base Speed stats greater than 100?
+  - Can you list the Fire-type Pokemon that have a base Speed and base Attack higher than 100, excluding any alternate forms or Megas?
+  - Excluding Megas and alternate forms, identify all Fire-type Pokemon with both base Attack and base Speed above 100.
+- question: How many Electric-type Pokemon can have the ability Levitate, not counting alternate forms?
+  paraphrases:
+  - Excluding alternate forms, what is the total count of Electric-type Pokemon with the Levitate ability?
+  - How many Pokemon of the Electric type possess Levitate, if you don't include different forms?
+  - Aside from alternate forms, how many Electric-type Pokemon are able to have Levitate?
+- question: Which Ice-type Pokemon have a base Defense of 120 or higher, not counting Megas or alternate forms?
+  paraphrases:
+  - Excluding alternate forms and Megas, which Ice-type Pokemon possess a base Defense stat of at least 120?
+  - Looking for Ice-type Pokemon with a base Defense of 120+, but please ignore Megas and any different forms.
+  - Identify all Ice-type Pokemon that have 120+ base Defense, omitting Megas and alternate forms.
+- question: How many Bug-type Pokemon have a base Speed of 120 or more, not counting alternate forms?
+  paraphrases:
+  - Excluding alt forms, what is the total number of Bug-type Pokemon with a base Speed of at least 120?
+  - Counting only base forms, how many Bug-type Pokemon possess a base Speed stat of 120+
+  - Identify the count of Bug-type Pokemon that have a base Speed of 120 or higher, ignoring any alternate forms.
+- question: Which Pokemon are Poison/Dark dual types, not counting regional or alternate forms?
+  paraphrases:
+  - Aside from regional or alternate forms, which Pokemon possess the Poison/Dark typing?
+  - Can you list all Pokemon that are Poison/Dark types, excluding any alternate or regional variants?
+  - List the Pokemon with a Poison/Dark dual type, but leave out regional or alternate forms.
+- question: How many Psychic-type Pokemon have a base Special Defense of 130 or more, not counting Megas or alternate forms?
+  paraphrases:
+  - Excluding Megas and different forms, what is the count of Psychic-type Pokemon with a base Special Defense of at least 130?
+  - Identify the number of Psychic-type Pokemon that possess 130+ base Special Defense, ignoring alternate forms and Megas.
+  - Aside from Megas and alternate forms, how many Pokemon of the Psychic type have a base Special Defense stat of 130 or higher?
+- question: How many Rock-type Pokemon have a base Speed of 100 or more, not counting Megas or alternate forms?
+  paraphrases:
+  - Excluding Megas and different forms, what is the total count of Rock-type Pokemon with a base Speed stat of at least 100?
+  - If you ignore alternate forms and Megas, how many Rock-type Pokemon possess a base Speed of 100+?
+  - List the number of Rock-type Pokemon that have 100 or greater base Speed, but please don't include any Megas or alternate forms.
+- question: How many Ground-type Pokemon have a base HP of 110 or more, not counting regional or alternate forms?
+  paraphrases:
+  - Excluding regional and alternate forms, how many Ground-type Pokemon possess a base HP of at least 110?
+  - Which Ground-type Pokemon have 110+ base HP, if you don't include any alternate or regional forms?
+  - Counting only base forms, what is the number of Ground-type Pokemon with a base HP of 110 or higher?
