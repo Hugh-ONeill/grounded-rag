@@ -127,19 +127,27 @@ def _vector_query(where: str, params: list, k: int) -> list[dict]:
     with pooled() as conn, conn.cursor() as cur:
         # pgvector's hnsw.ef_search defaults to 40 and caps the candidate list, so a
         # LIMIT above it silently returns fewer rows (the POOL=60 leg once only ever got
-        # 40). It also sets how approximate the search is. At ef=60 the vector leg missed
-        # gold sources that exact search finds (pool recall 94.7% vs 100% over the
-        # eval/vector_recall set), and WHICH ones it missed depended on the order the
-        # HNSW graph was built in: two indexes with identical rows disagreed on a
-        # "Sleeping Pokemon" paraphrase in the full eval. ef=200 matches exact search on
-        # that set (later: only with a strong graph; see the m/ef_construction note in
-        # db.init_schema, where a rebuilt default graph fell back to ~91% overlap at 200).
-        # ~3.8 ms per query; exact search costs 84 ms. An older sweep on the unprefixed
-        # embedder found a wider frontier hurt; with task prefixes it does not.
+        # 40). It also sets how approximate the search is: at ef=60, WHICH gold sources
+        # the leg missed depended on the order the graph was built in.
+        #
+        # The index has to be forced. The planner costs a scan of the 32 MB main table
+        # only (the vectors live out of line, in TOAST), so it usually chose an exact
+        # full scan (~42 ms). And this query runs as a prepared statement (psycopg
+        # prepares after 5 runs), whose cached generic plan sometimes went the other
+        # way: the live leg flipped between exact search and HNSW at ef=200 depending on
+        # which plan got cached. ef=200 is not safe: "Does Sitrus Berry outperform Oran
+        # Berry?" got 0/8 of exact search's top 8 (the walk stalls in another region).
+        # Measured 2026-12-07 over 374 eval questions, forced HNSW vs exact top 8:
+        # ef 200 worst 0/8, 400 worst 7/8, 600 one question 7/8, 1000 all identical,
+        # 374/374 same top-1, 9.5 ms median vs 42 ms exact.
+        # iterative_scan keeps scanning when the monotype filter drops rows, so the
+        # leg still gets k; strict_order keeps the results in exact distance order.
         # (set_config with is_local, not SET: SET takes no bind parameters, and the
-        # setting must not outlive this transaction.)
+        # settings must not outlive this transaction.)
         ef = max(settings.hnsw_ef_search, k)
-        cur.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(ef),))
+        cur.execute("SELECT set_config('hnsw.ef_search', %s, true), "
+                    "set_config('hnsw.iterative_scan', 'strict_order', true), "
+                    "set_config('enable_seqscan', 'off', true)", (str(ef),))
         # cosine distance -> similarity = 1 - distance
         cur.execute(
             f"""

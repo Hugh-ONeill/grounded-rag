@@ -78,7 +78,9 @@ def init_schema():
             # m/ef_construction above pgvector's defaults (16/64): this corpus is full of
             # near-duplicate chunks (a species' pokedex, learnset and usage docs), and the
             # default graph matched only ~91% of exact search's top 60 at ef_search 200.
-            # This one matches 99.7% (3.8 ms/query). Build time ~18 s at 25k chunks.
+            # This one matches 99.7% at ef 200. The leg now runs ef 1000 (identical top 8 on
+            # all 374 eval questions, 9.5 ms/query; see retrieve._vector_query). Build time
+            # ~18 s at 25k chunks.
             cur.execute("""
                 CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw
                 ON chunks USING hnsw (embedding vector_cosine_ops)

@@ -76,8 +76,10 @@ class Settings(BaseSettings):
     title_anchor_boost: float = 0.35
 
     # HNSW search breadth for the vector leg (pgvector hnsw.ef_search; raised to the
-    # LIMIT when that is larger). See the comment in retrieve._vector_query.
-    hnsw_ef_search: int = 200
+    # LIMIT when that is larger). 1000 is pgvector's maximum and the smallest value
+    # whose top 8 matched exact search on every eval question; see the comment in
+    # retrieve._vector_query.
+    hnsw_ef_search: int = 1000
 
     # nomic-embed-text is 768-dim. Change if you swap embedding models.
     embed_dim: int = 768
