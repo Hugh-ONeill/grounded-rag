@@ -503,6 +503,7 @@ python -m venv .venv && .venv/bin/pip install -e './api[dev]'
 .venv/bin/python -m eval.run_multistep     # two-hop and count questions through /ask's path
 .venv/bin/python -m eval.run_unnamed       # typos, descriptions, nicknames
 .venv/bin/python -m eval.run_no_answer     # 23 questions that must be refused
+.venv/bin/python api/refresh_stats.py       # stage the newest Smogon month and report what moved; --apply swaps it in
 .venv/bin/python -m eval.run_agent --set gold   # a model calling the MCP tools freely
 ```
 
