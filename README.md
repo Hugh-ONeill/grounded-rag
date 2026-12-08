@@ -25,12 +25,16 @@ Every answer is grounded in numbered passages, so you can see exactly where it c
 Documents → Chunk (overlap + metadata) → Embed (Ollama) → Postgres + pgvector
 
 Query (follow-up? + history → standalone rewrite)
-  → Router ── computed (matchup / speed / stat query)? → tools → pseudo-passages ──────┐
+  → Name repair (typos, nicknames → canonical names)
+  → Router ── multi-step (two-hop / whole-dex count)? → agent calls typed tools ──────┐
+           ├── computed (matchup / speed / damage / team)? → tools → pseudo-passages ─┤
            └── otherwise → Embed → Hybrid retrieve (RRF) → cross-encoder rerank → gate ┤
                                                                                        │
                               Gemma (Ollama) + passages → answer + [citations]
                                                                │
                                   eval/ harness → hit-rate@k, faithfulness, refusal
+
+MCP clients → /mcp → the same typed tools (19), with server-side name validation
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the detailed flow.
@@ -252,6 +256,49 @@ identity facts a genus question asks for, and the cross-encoder scores it 0.9987
 309 clean hits and 13 clean-and-suffixed hits untouched and forces a gold entry to say out
 loud when a variant form is an acceptable source.
 
+**Misspelled names are repaired before anything reads the question, and the repair was
+checked against the gold set before it was scored.** "Kingambitt" or "Citrus Berry" matches
+no title and no keyword, and a nickname like "Pult" names nothing. A stronger embedder plus a
+stronger reranker bought two more answers out of 24 on [eval/unnamed.yaml](eval/unnamed.yaml)
+at 1.5 s per question; rewriting the name costs 4 ms and bought four. A span is corrected only
+when one of its words occurs in no chunk, exactly one known name is within a small edit
+distance, and no other name ties. The first version turned "most" into the move Mist, "with"
+into Wish and "counters" into Counter (stopwords have no stem, so they looked absent from the
+corpus), which a sweep over all 384 gold questions caught before any score was taken. The
+typo "Dragapul" was at first left alone because chunking had cut "Dragapult" mid-word at three
+chunk edges, so the typo really was in the corpus.
+
+**The typed-tool front door wins exactly where the router cannot go, and loses a little
+everywhere else.** The same tools are exposed over MCP ([api/mcp_server.py](api/mcp_server.py),
+19 tools at `/mcp`), and `python -m eval.run_agent` lets Gemma call them freely. On the
+multi-step set the single-pass router scored 0/23 and the agent 23/23. On the main gold set,
+which the router was tuned against until it scored 100%, the agent found the gold source on
+93 of 99 questions and 217 of 237 paraphrases: it answers from memory now and then, reaches
+for a neighboring tool (a damage roll where an escalation search was wanted), and its first
+run failed every "Special Attack" filter because Gemma's tool-call syntax cannot carry an
+argument key with a space in it. So `/ask` uses both: questions shaped like a two-hop or a
+whole-dex count go to the agent, which only gathers tool results; the usual narrator writes
+the cited answer from them, and everything else stays on the router.
+
+**The shape rules were tested on paraphrases nobody had read.** Rules written while looking
+at 23 questions will pass those 23. So 67 paraphrases of the multi-step set were generated to
+disk unread before any rule existed. Hand-written patterns caught 42 of them with no false
+alarms; a one-word Gemma classification caught 65 with 9 false alarms on 367 router-handled
+questions; both together, with the classifier's instructions tightened on those 9, caught 66
+with none (the detection figure is out of sample, the false-alarm figure is not). Through
+`/ask`, the originals score 23/23 and the paraphrases 65/66 once each paraphrase has an
+expectation read from what it asks: two rewordings flipped the comparison, so the right answer
+was "yes" where the original's was "no".
+
+**A cleaner that deleted templates was deleting words.** The Bulbapedia adapter dropped every
+wiki template it did not recognize, including the ones that stand for a word in the sentence:
+the Choice Scarf page read "boosts the Pokémon's  by 50%" and never said Speed. About 1,900
+of 10,800 documents had such a hole. It surfaced during a gold audit, when a passage that
+should have stated an answer did not. Rendering the link templates fixed it, and the
+re-ingest pushed one already-marginal paraphrase out of the top 8, which exposed the keyword
+leg ranking a hit on "get" (729 chunks) the same as a hit on the phrase "Sleeping Pokémon"
+(26). The leg now searches rare phrases alongside rare words and orders by rarity.
+
 ## Evaluation
 
 Run it yourself: `python -m eval.run_eval`. Over 110 gold questions (99 single-turn answerable,
@@ -315,7 +362,11 @@ fragment ("Snorlax (Normal-type Pokemon). Sleeping Pokémon.") that embedded too
 rewriting it as a sentence fixed that. At `ef_search` 60 the HNSW index's misses depended on
 the order the graph was built in, so two indexes with identical rows disagreed in the full
 eval; 200 removed that on this set. The full eval stayed at 100%
-throughout.
+throughout. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, is statistically
+tied with nomic here: each finds 12 top-8 golds the other misses, and the MRR gap (+0.027 to
+nomic) sits well inside its 95% interval (±0.067, paraphrases grouped with their question).
+The corpus phrasing and gold labels were tuned against nomic over months, so a tie is if
+anything generous to nomic. This table is the baseline for other candidates.
 
 Later it turned out the live leg had not been using the index at all, most of the time. The
 vectors are stored out of line (TOAST), so the planner costs a scan of the small main table
@@ -334,20 +385,23 @@ made it slower. Profiling showed fp32 matrix multiplies at MiniLM's small layer 
 about 2 TFLOPS on the R9700 (large ones reach 15), so scoring ~95 candidates took ~250 ms. In
 fp16 it takes ~25 ms, and over 40 real candidate sets the scores moved at most 0.0024 with no
 change to any top 8; the gate bands moved by 0.001 and the full eval stayed at 100%. With the
-forced HNSW index, retrieval went from a 307 ms median per question to 55 ms. Harrier 0.6B, which led a 20,000-video retrieval test elsewhere, is statistically
-tied with nomic here: each finds 12 top-8 golds the other misses, and the MRR gap (+0.027 to
-nomic) sits well inside its 95% interval (±0.067, paraphrases grouped with their question).
-The corpus phrasing and gold labels were tuned against nomic over months, so a tie is if
-anything generous to nomic. This table is the baseline for other candidates.
+forced HNSW index, retrieval went from a 307 ms median per question to 55 ms.
 
 The gold set above has one known blind spot: every question is answered by one routing pass.
 [eval/multistep.yaml](eval/multistep.yaml) holds 11 two-hop questions ("does Kingambit's most
 common teammate outspeed Garchomp?" needs the teammate, then the speed check) and 12
 count/filter questions ("how many Ghost types have base Speed over 100?"), with answers
 computed from the same PokeAPI and usage data the tools read. `python -m eval.run_multistep`
-scores them separately from the gate. Today's router scores 0/11 and 0/12: it answers the
-first hop or refuses, and it counts only the handful of passages it retrieved. That is the
-baseline for the planned typed-tool (MCP) front door.
+scores them separately from the gate, along with 66 frozen paraphrases. The single routing
+pass scored 0/11 and 0/12: it answered the first hop or refused, and it counted only the
+handful of passages it retrieved. With multi-step questions sent to the tool-calling agent,
+`/ask` scores 11/11 and 12/12 on the originals and 29/30 and 36/36 on the paraphrases.
+`MULTISTEP_AGENT=false` shows the single pass alone.
+
+| Multi-step set | Single-pass router | `/ask` with the agent |
+|----------------|--------------------|-----------------------|
+| Two-hop | 0/11 | 11/11 (paraphrases 29/30) |
+| Count / filter | 0/12 | 12/12 (paraphrases 36/36) |
 
 ## Corpora
 
@@ -388,6 +442,27 @@ Shipped adapters:
   (Booster Energy, Covert Cloak, ...) have no text in the dataset at all, so the top few are
   hand-transcribed and marked as such in their metadata.
 
+## MCP server
+
+The same data and calculators are available to any MCP client as typed tools, served at
+`/mcp` by the API process (Streamable HTTP) or over stdio:
+
+```bash
+claude mcp add --transport http poke-expert http://127.0.0.1:8000/mcp   # or any MCP client
+.venv/bin/python api/mcp_server.py                                      # stdio
+```
+
+| Kind | Tools |
+|------|-------|
+| Lookups | `get_pokemon`, `find_pokemon` (whole-dex filter with an exact count), `get_move`, `get_usage`, `usage_rankings` |
+| Calculators | `type_matchup`, `speed_check`, `speed_tiers`, `damage_calc`, `ohko_search`, `survive_search`, `counters`, `monotype_stat_ranking` |
+| Teams | `recommend_teammates`, `build_team`, `analyze_team`, `team_speed_chart`, `analyze_pokepaste` |
+| Search | `search_corpus` (passages plus the refusal gate's verdict; no passages when unanswerable) |
+
+Names are validated on the server: a typo or nickname resolves, anything else is an error
+that lists close matches, never an empty result. Empty optional arguments count as unset, and
+argument keys have no spaces. The server binds to localhost and has no authentication.
+
 ## Run it
 
 ```bash
@@ -410,8 +485,11 @@ python -m venv .venv && .venv/bin/pip install -e './api[dev]'
 # point DATABASE_URL in .env at your Postgres, then:
 .venv/bin/python api/ingest.py crystal_battle pokeapi
 .venv/bin/uvicorn --app-dir api main:app --port 8000
-.venv/bin/pytest tests          # routing only: no GPU or Ollama, a few seconds
-.venv/bin/python -m eval.run_eval
+.venv/bin/pytest tests          # routing, name repair and MCP tools; a few seconds
+.venv/bin/python -m eval.run_eval          # the gate: 110 gold questions + paraphrases
+.venv/bin/python -m eval.run_multistep     # two-hop and count questions through /ask's path
+.venv/bin/python -m eval.run_unnamed       # typos, descriptions, nicknames
+.venv/bin/python -m eval.run_agent --set gold   # a model calling the MCP tools freely
 ```
 
 ## Roadmap
@@ -438,3 +516,9 @@ python -m venv .venv && .venv/bin/pip install -e './api[dev]'
 - [x] Pre-push eval hook (harness exits nonzero on any miss)
 - [x] Paraphrase-robustness gold: frozen rewordings of every gold question, scored as their own row
 - [x] Speed-tiers tool: "what outspeeds X?" from the usage top 30, with the Choice Scarf math
+- [x] Entity-name repair before routing: typos by edit distance, nicknames by table
+- [x] MCP server: 19 typed tools at `/mcp` and over stdio, names validated server-side
+- [x] Multi-step questions in `/ask`: a tool-calling agent gathers, the narrator answers
+- [x] Router-versus-agent comparison on the gold set and on unread multi-step paraphrases
+- [ ] Per-sentence check that a cited passage supports its sentence
+- [ ] A log of real questions, to measure coverage instead of assuming it
