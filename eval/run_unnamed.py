@@ -25,7 +25,7 @@ from pipeline import answer_text  # noqa: E402
 from names import resolve_names  # noqa: E402
 from retrieve import POOL, passes_threshold, retrieve  # noqa: E402
 from router import _MONOTYPE, _TYPE_TEAM, route  # noqa: E402
-from eval.run_eval import _src_hit, _squash  # noqa: E402
+from eval.run_eval import _missing_keywords, _src_hit, _squash  # noqa: E402
 from eval.vector_recall import _rank  # noqa: E402
 
 
@@ -41,7 +41,7 @@ async def _score(item: dict[str, Any], verbose: bool) -> dict[str, Any]:
     answer_ok: bool | None = None
     if item["expect_keywords"]:
         answer = (await answer_text(q, passages))[0] if gated else ""
-        answer_ok = all(_squash(k) in _squash(answer) for k in item["expect_keywords"])
+        answer_ok = not _missing_keywords(answer, item["expect_keywords"], _squash)
         if verbose:
             print(f"    {answer.strip()[:300]!r}")
     return {"question": item["question"], "resolved": q, "category": item["category"], "hit": hit, "gated": gated,

@@ -4,6 +4,11 @@
 #   expect_source   : substring that should appear in a retrieved chunk's source (retrieval check)
 #   expect_keywords : terms the answer should contain (faithfulness proxy); [] = retrieval-only
 #   no_answer: true : corpus should NOT answer -> tests the "I don't know" gate
+#   A source ending in "$" must match exactly (one section, not the sections nested under
+#   it). A keyword entry may be a list of alternatives, any one of which will do. Both added
+#   2026-12-07: "entry hazards" is what Bulbapedia calls what the item text calls "traps",
+#   "immune" says what "no effect" says, and the Choice Scarf Effect section states the
+#   Speed boost while its per-generation subsections are glitch notes.
 #
 # Any-of expect_source lists from the 2026-12-06 embedder audit: every passage that four
 # embedders ranked above the gold was read, and added only if it STATES the answer.
@@ -21,7 +26,7 @@
 # ability). Rejected on reading: bulbapedia#Choice Scarf § ... Effect (re-read after the
 # ingest fix that restored its dropped word "Speed": the section itself now states the
 # effect, but the prefix also accepts its four per-generation subsections, which are
-# glitch and edge-case notes; accepting it needs an exact-match form of expect_source),
+# glitch and edge-case notes; accepted later the same day as an exact match, with "$"),
 # learnset#Raging Bolt for "what priority move does it run" (can learn
 # is not runs), Smogon Gen 2 analyses for "appears on almost every team" (superlative,
 # usage only), gen9ou_chaos#Great Tusk for "best set" (most-used moves are not a set),
@@ -205,7 +210,7 @@
   expect_keywords: ["hp"]
 
 - question: "What does a Choice Scarf do?"
-  expect_source: "item#Choice Scarf"
+  expect_source: ["item#Choice Scarf", "bulbapedia#Choice Scarf § In the core series games / Effect$"]
   expect_keywords: ["speed"]
 
 # Near-duplicate of the question above, kept because it takes a different ROUTE. "usually"
@@ -224,7 +229,7 @@
 
 - question: "What do Heavy-Duty Boots protect against?"
   expect_source: ["item#Heavy-Duty Boots", "bulbapedia#Heavy-Duty Boots § In the core series games / Effect"]
-  expect_keywords: ["trap"]
+  expect_keywords: [["trap", "hazard"]]
 
 # ---- In-context comparisons (hybrid retrieval fetches both named entities) ----
 - question: "Is a Sitrus Berry better than an Oran Berry?"
@@ -260,7 +265,7 @@
 # ---- Computed answers (router -> deterministic tools; engine ground truth) ----
 - question: "Is Earthquake effective against Skarmory?"
   expect_source: "tool#type_matchup"
-  expect_keywords: ["no effect"]
+  expect_keywords: [["no effect", "immune", "does not affect", "doesn't affect"]]
 
 - question: "What is super effective against Garchomp?"
   expect_source: "tool#type_matchup"

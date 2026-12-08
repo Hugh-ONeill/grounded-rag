@@ -42,7 +42,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 import agent  # noqa: E402
 from config import settings  # noqa: E402
-from eval.run_eval import _squash, _src_hit  # noqa: E402
+from eval.run_eval import _missing_keywords, _squash, _src_hit  # noqa: E402
 from eval.run_multistep import _matches  # noqa: E402
 
 # gold source -> tool sources that compute the same thing from the same data
@@ -102,7 +102,7 @@ async def _run_gold(client: httpx.AsyncClient, model: str, verbose: bool) -> lis
                    "seconds": round(time.perf_counter() - t, 1), "refused": refused,
                    "source_hit": None if item.get("no_answer") else _source_hit(item, out["sources"]),
                    "answer_ok": (None if not item.get("expect_keywords") else
-                                 all(_squash(k) in _squash(answer) for k in item["expect_keywords"]))}
+                                 not _missing_keywords(answer, item["expect_keywords"], _squash))}
             rows.append(row)
             if item.get("no_answer"):
                 if not refused or verbose:

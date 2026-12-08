@@ -65,6 +65,10 @@ def _src_hit(item, passages) -> bool:
     for p in passages:
         src = p["source"] or ""
         for w in wants:
+            if w.endswith("$"):     # exact: this section only, not the ones nested under it
+                if src == w[:-1]:
+                    return True
+                continue
             start = 0
             while (i := src.find(w, start)) >= 0:
                 rest = src[i + len(w):]
@@ -72,6 +76,15 @@ def _src_hit(item, passages) -> bool:
                     return True
                 start = i + 1
     return False
+
+
+def _missing_keywords(answer: str, kws: list, norm=str.lower) -> list:
+    """The expect_keywords entries the answer lacks. An entry is a string, or a list of
+    alternatives of which any one will do ("trap" or "hazard": two correct names for the
+    same thing). norm normalizes both sides (str.lower here, _squash in the looser evals)."""
+    a = norm(answer)
+    return [k for k in kws
+            if not any(norm(alt) in a for alt in (k if isinstance(k, list) else [k]))]
 
 
 def _squash(s: str) -> str:
@@ -208,10 +221,10 @@ async def main():
                           f"{item['question']!r}: {row['sentence'][:110]!r}")
                 else:
                     anchor_ok += 1
-            if all(k.lower() in raw_ans.lower() for k in kws):
+            missing = _missing_keywords(raw_ans, kws)
+            if not missing:
                 faith += 1
             else:
-                missing = [k for k in kws if k.lower() not in raw_ans.lower()]
                 print(f"  faithfulness miss: {item['question']!r} missing {missing!r}")
             # knowledge-leakage check: entities the answer names must exist in some
             # retrieved passage OR in the question itself (echoing the question's own
