@@ -30,7 +30,9 @@
 - question: "Is Kingambit's top statistical counter in Gen 9 OU faster than Kingambit?"
   category: two_hop
   # Dondozo (79.7%), base 35 vs Kingambit 50
-  expect: [["Dondozo"], ["no", "slower", "is not", "isn't"]]
+  # "Kingambit is faster" added 2026-12-07: a correct answer may state the comparison
+  # from Kingambit's side instead of saying no
+  expect: [["Dondozo"], ["no", "slower", "is not", "isn't", "Kingambit is faster"]]
 
 - question: "Which of Great Tusk's two most common moves hits Gholdengo super effectively?"
   category: two_hop

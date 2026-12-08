@@ -36,7 +36,7 @@
     expect: [[Great Tusk], ['yes', faster, higher]]
 
 - question: Is Kingambit's top statistical counter in Gen 9 OU faster than Kingambit?
-  expect: [[Dondozo], ['no', slower, lower, does not, doesn't, is not, isn't]]
+  expect: [[Dondozo], ['no', slower, lower, does not, doesn't, is not, isn't, Kingambit is faster]]
   paraphrases:
   - In Gen 9 OU, does the best statistical counter to Kingambit have a higher speed than Kingambit?
   - Does Kingambit's main statistical counter in Gen 9 OU possess more speed than Kingambit?
