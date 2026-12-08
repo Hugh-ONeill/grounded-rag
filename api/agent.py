@@ -12,6 +12,8 @@ import logging
 import re
 from typing import Any
 
+from mcp.types import CallToolResult
+
 import httpx
 
 import mcp_server
@@ -50,6 +52,8 @@ async def call_tool(name: str, args: dict[str, Any]) -> tuple[str, bool]:
             return (f"ERROR: {name} needs the argument(s) {', '.join(missing)}. "
                     f"Call it again with them."), True
         return f"ERROR: {e}", True
+    if not isinstance(res, CallToolResult):   # a tool asking the user for input: none do
+        return f"ERROR: {name} asked for input the agent cannot give.", True
     text = "\n".join(getattr(c, "text", "") for c in res.content)
     return text, bool(res.is_error)
 

@@ -499,6 +499,7 @@ python -m venv .venv && .venv/bin/pip install -e './api[dev]'
 .venv/bin/python api/ingest.py crystal_battle pokeapi
 .venv/bin/uvicorn --app-dir api main:app --port 8000
 .venv/bin/pytest tests          # routing, name repair and MCP tools; a few seconds
+pyright                         # type check (pyrightconfig.json); 0 errors
 .venv/bin/python -m eval.run_eval          # the gate: 110 gold questions + paraphrases
 .venv/bin/python -m eval.run_multistep     # two-hop and count questions through /ask's path
 .venv/bin/python -m eval.run_unnamed       # typos, descriptions, nicknames

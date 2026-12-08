@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 import urllib.request
 from collections import Counter
+from collections.abc import Callable
+from typing import cast
 from functools import lru_cache
 from pathlib import Path
 from config import settings
@@ -1037,11 +1039,12 @@ def _threat_worst_hit(threat_mon, threat_entry, member_mon, member_entry, d):
         if not me or me[2] not in ("physical", "special"):
             continue
         seen += 1
-        lo, hi, hp = _calc_rolls(threat_mon, me[0], member_mon,
-                                 _off_mods(threat_entry, me[2]),
-                                 _def_mods(member_entry, me[2]), "none")
-        if lo is None or not hp:
+        rolls = _calc_rolls(threat_mon, me[0], member_mon,
+                            _off_mods(threat_entry, me[2]),
+                            _def_mods(member_entry, me[2]), "none")
+        if rolls is None or not rolls[2]:
             continue
+        lo, hi, hp = rolls
         lop, hip = 100 * lo / hp, 100 * hi / hp
         if best is None or hip > best[2]:
             best = (me[0], lop, hip)
@@ -1418,13 +1421,13 @@ def _level100_neutral(mon: dict, evs: dict | None = None, nature: tuple | None =
 
 
 def _calc_rolls(a: dict, move_name: str, b: dict, am: dict, dm: dict, weather: str,
-                terrain: str = "none"):
-    """Engine damage core: returns (lo, hi, defender_max_hp), or (None, None, None)."""
+                terrain: str = "none") -> tuple[int, int, int] | None:
+    """Engine damage core: returns (lo, hi, defender_max_hp), or None without the engine."""
     try:
         from poke_engine import (State, Side, SideConditions, Pokemon, Move, Weather,
                                  Terrain, calculate_damage)
     except ImportError:
-        return None, None, None
+        return None
 
     def build(m, mv, mods):
         hp, o = _level100_neutral(m, mods.get("evs"), mods.get("nature"))
@@ -1463,7 +1466,7 @@ def _calc_rolls(a: dict, move_name: str, b: dict, am: dict, dm: dict, weather: s
                   weather_turns_remaining=-1 if weather != "none" else 0,
                   terrain=Terrain(terrain),
                   terrain_turns_remaining=-1 if terrain != "none" else 0)
-    rolls = calculate_damage(state, _engine_id(move_name), "tackle", True)[0]
+    rolls = cast(list[int], calculate_damage(state, _engine_id(move_name), "tackle", True)[0])
     lo, hi = (min(rolls), max(rolls)) if rolls else (0, 0)
     def_hp, _ = _level100_neutral(b, dm.get("evs"), dm.get("nature"))
     return lo, hi, def_hp
@@ -1484,9 +1487,10 @@ def damage_calc(attacker: str, move: str, defender: str,
         return []
     am, dm = _apply_standard(a, am), _apply_standard(b, dm)
     move_name = move_entry[0]
-    lo, hi, def_hp = _calc_rolls(a, move_name, b, am, dm, weather, terrain)
-    if lo is None:
+    rolls = _calc_rolls(a, move_name, b, am, dm, weather, terrain)
+    if rolls is None:
         return []
+    lo, hi, def_hp = rolls
     spread_note = ""
     if spread:
         if move.lower() in d["spread"]:
@@ -1579,7 +1583,7 @@ def ohko_search(attacker: str, move: str, defender: str) -> list[dict]:
 
     am: dict = {}
     baseline = _calc_rolls(a, move_name, b, am, {}, "none")
-    if baseline[0] is None:
+    if baseline is None:
         return []
     lo, hi, def_hp = baseline
     header = (f"OHKO analysis via the poke-engine battle engine: {a['name']}'s {move_name} "
@@ -1597,7 +1601,8 @@ def ohko_search(attacker: str, move: str, defender: str) -> list[dict]:
     lines = [header,
              f"Baseline (neutral nature, no EVs, no item): {lo}-{hi} ({100*lo/def_hp:.0f}-{100*hi/def_hp:.0f}%): not an OHKO.",
              "Escalation, largest levers first:"]
-    steps = [(f"{nature_name} nature", lambda: am.update(nature=(stat, "Speed"))),
+    steps: list[tuple[str, Callable[[], None] | None]] = [
+             (f"{nature_name} nature", lambda: am.update(nature=(stat, "Speed"))),
              (f"252 {stat} EVs", lambda: am.update(evs={stat: 252})),
              (item, lambda: am.update(item=item))]
     if weather:
@@ -1614,9 +1619,11 @@ def ohko_search(attacker: str, move: str, defender: str) -> list[dict]:
         if apply:
             apply()
         else:
-            wx = weather
+            wx = weather or "none"
         applied.append(label)
-        lo, hi, def_hp = _calc_rolls(a, move_name, b, am, {}, wx)
+        rolls = _calc_rolls(a, move_name, b, am, {}, wx)
+        assert rolls is not None      # the engine is present: the baseline above ran
+        lo, hi, def_hp = rolls
         pct = f"{100*lo/def_hp:.0f}-{100*hi/def_hp:.0f}%"
         if possible_at is None and hi >= def_hp:
             possible_at = list(applied)
@@ -1681,9 +1688,10 @@ def survive_search(attacker: str, move: str, defender: str,
     atk_str = f"{a['name']} ({', '.join(atk_desc)})" if atk_desc else f"{a['name']} (uninvested)"
 
     dm: dict = {}
-    lo, hi, def_hp = _calc_rolls(a, move_name, b, am, dm, "none")
-    if lo is None:
+    rolls = _calc_rolls(a, move_name, b, am, dm, "none")
+    if rolls is None:
         return []
+    lo, hi, def_hp = rolls
     header = (f"Survival analysis via the poke-engine battle engine: can {b['name']} survive "
               f"{atk_str}'s {move_name}? Both level 100, 31 IVs.")
     if hi < def_hp:
@@ -1719,9 +1727,11 @@ def survive_search(attacker: str, move: str, defender: str,
         if apply:
             apply()
         else:
-            wx = wx_step
+            wx = wx_step or "none"
         applied.append(label)
-        lo, hi, def_hp = _calc_rolls(a, move_name, b, am, dm, wx)
+        rolls = _calc_rolls(a, move_name, b, am, dm, wx)
+        assert rolls is not None      # the engine is present: the baseline above ran
+        lo, hi, def_hp = rolls
         pct = f"{100*lo/def_hp:.0f}-{100*hi/def_hp:.0f}%"
         if maybe_at is None and lo < def_hp:
             maybe_at = list(applied)

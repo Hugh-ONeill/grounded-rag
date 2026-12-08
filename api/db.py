@@ -1,7 +1,7 @@
 """Postgres + pgvector storage. This boilerplate is done; the schema is the interesting bit."""
 import atexit
 from contextlib import AbstractContextManager
-from typing import Any
+from typing import Any, LiteralString, cast
 
 import psycopg
 from psycopg_pool import ConnectionPool
@@ -38,7 +38,7 @@ def init_schema():
     with psycopg.connect(settings.database_url) as conn:
         conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
     with connect() as conn, conn.cursor() as cur:
-        cur.execute(f"""
+        cur.execute(cast(LiteralString, f"""
             CREATE TABLE IF NOT EXISTS chunks (
                 id          BIGSERIAL PRIMARY KEY,
                 corpus      TEXT NOT NULL DEFAULT 'default',  -- which adapter produced it
@@ -48,7 +48,7 @@ def init_schema():
                 metadata    JSONB DEFAULT '{{}}',
                 embedding   vector({settings.embed_dim})
             )
-        """)
+        """))
         # Migrations. ALTER TABLE takes an exclusive lock even when IF NOT EXISTS makes
         # it a no-op, and while it waits every API read queues behind it, so only run
         # the ones whose column is actually missing.
@@ -69,7 +69,7 @@ def init_schema():
         }
         for col, decl in migrations.items():
             if col not in have:
-                cur.execute(f"ALTER TABLE chunks ADD COLUMN {col} {decl}")
+                cur.execute(cast(LiteralString, f"ALTER TABLE chunks ADD COLUMN {col} {decl}"))
         # ANN index for fast cosine search. ivfflat needs data first; create after first ingest
         # or use hnsw (better recall, no training):
         # pgvector's HNSW indexes at most 2,000 dims; a wider embedder (qwen3-embedding:8b

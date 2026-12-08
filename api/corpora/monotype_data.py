@@ -103,13 +103,14 @@ def parse_moveset(path: Path):
             section = body
             continue
         if body.startswith("Raw count:"):
-            if cur:
-                cur["raw"] = int(re.search(r"\d+", body).group())
+            raw = re.search(r"\d+", body)
+            if cur and raw:
+                cur["raw"] = int(raw.group())
             continue
         if body.startswith(("Avg. weight", "Viability Ceiling")):
             continue
         m = re.match(r"(.+?)\s+([\d.]+)%$", body)
-        if m and section in _KEY:
+        if m and cur and section in _KEY:
             name = m.group(1).strip()
             if name != "Other":
                 cur[_KEY[section]].append((name, float(m.group(2))))

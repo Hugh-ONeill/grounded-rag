@@ -9,7 +9,7 @@ gives the refusal gate a signal that stays comparable as the corpus grows.
 import asyncio
 import math
 import re
-from typing import Any
+from typing import Any, LiteralString, cast
 from collections.abc import Callable
 from db import pooled
 from embeddings import embed_query
@@ -137,7 +137,8 @@ async def retrieve(question: str, k: int | None = None, corpus: str | None = Non
     """Vector leg: top-k chunks by cosine similarity."""
     k = k or settings.top_k
     qvec = await embed_query(question)
-    conds, params = [], [qvec]
+    conds: list[str] = []
+    params: list[Any] = [qvec]
     if corpus:
         conds.append("corpus = %s")
         params.append(corpus)
@@ -175,16 +176,16 @@ def _vector_query(where: str, params: list, k: int) -> list[dict]:
                     "set_config('enable_seqscan', 'off', true)", (str(ef),))
         # cosine distance -> similarity = 1 - distance
         cur.execute(
-            f"""
+            cast(LiteralString, f"""
             SELECT id, corpus, source, title, content, 1 - (embedding <=> %s::vector) AS similarity
             FROM chunks
             {where}
             ORDER BY embedding <=> %s::vector
             LIMIT %s
-            """,
+            """),
             params,
         )
-        cols = [c.name for c in cur.description]
+        cols = [c.name for c in cur.description or []]
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
@@ -230,7 +231,7 @@ def _keyword_leg(question: str, k: int, corpus: str | None, allow_monotype: bool
                 """,
                 params,
             )
-            cols = [c.name for c in cur.description]
+            cols = [c.name for c in cur.description or []]
             return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
