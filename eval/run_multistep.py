@@ -20,7 +20,7 @@ from typing import Any
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
-from llm import answer_stream  # noqa: E402
+from pipeline import answer_text  # noqa: E402
 from main import REFUSAL  # noqa: E402
 from retrieve import passes_threshold  # noqa: E402
 from router import route  # noqa: E402
@@ -43,7 +43,7 @@ async def _answer(question: str) -> tuple[str, list[dict[str, Any]]]:
     passages = await route(question)
     if not passes_threshold(passages):
         return REFUSAL, passages
-    return "".join([t async for t in answer_stream(question, passages)]), passages
+    return await answer_text(question, passages)
 
 
 async def main() -> None:

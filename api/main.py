@@ -19,7 +19,8 @@ from names import resolve_names
 from router import route, find_entity_names
 import mcp_server
 import tools
-from llm import answer_stream, condense_question
+from llm import condense_question
+from pipeline import answer_events
 
 REFUSAL = "I don't know based on the available sources."
 
@@ -158,21 +159,28 @@ async def ask(req: AskRequest):
             yield "event: done\ndata: {}\n\n"
             return
         parts = []
+        cited = passages
         # answer from the standalone question and fresh passages only; history never
-        # enters the answer prompt, so prior turns can't become uncited evidence
-        async for tok in answer_stream(question, passages):
-            parts.append(tok)
-            yield f"event: token\ndata: {json.dumps(tok)}\n\n"
+        # enters the answer prompt, so prior turns can't become uncited evidence. A
+        # refusal gets one retry through the tool-calling agent (pipeline.py), which
+        # replaces the sources before any answer text is shown.
+        async for kind, val in answer_events(question, passages, req.corpus):
+            if kind == "sources":
+                cited = val
+                yield f"event: sources\ndata: {json.dumps(cited)}\n\n"
+            else:
+                parts.append(val)
+                yield f"event: token\ndata: {json.dumps(val)}\n\n"
         # answer-driven source expansion: entities the answer itself names get
         # their documents added to the cited sources (a second `sources` event;
         # the UI replaces its chips with the union)
         try:
             ents = find_entity_names("".join(parts))
-            seen = {p["source"] for p in passages}
+            seen = {p["source"] for p in cited}
             extra = [doc for doc in tools.entity_docs(ents["pokemon"], ents["moves"])
                      if doc["source"] not in seen]
             if extra:
-                yield f"event: sources\ndata: {json.dumps(passages + extra)}\n\n"
+                yield f"event: sources\ndata: {json.dumps(cited + extra)}\n\n"
         except Exception:
             pass
         yield "event: done\ndata: {}\n\n"

@@ -21,7 +21,8 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from config import settings  # noqa: E402
-from llm import answer_stream, condense_question  # noqa: E402
+from llm import condense_question  # noqa: E402
+from pipeline import answer_text  # noqa: E402
 from names import resolve_names  # noqa: E402
 from retrieve import passes_threshold  # noqa: E402
 from router import route  # noqa: E402
@@ -34,11 +35,12 @@ async def _score(item: dict[str, Any]) -> dict[str, Any]:
     q = resolve_names(q)
     passages = await route(q)
     gated = not passes_threshold(passages)
-    answer = "" if gated else "".join([t async for t in answer_stream(q, passages)])
+    answer = ""
+    if not gated:
+        answer, passages = await answer_text(q, passages)
     refused = gated or "don't know" in answer.lower()
-    kind = ("tool" if passages and passages[0]["source"].startswith("tool#")
-            else "agent" if passages and passages[0].get("title", "").endswith(")")
-            and passages[0]["rerank_score"] == 1.0 and "(" in passages[0].get("title", "")
+    kind = ("agent" if any(p.get("via") == "agent" for p in passages)
+            else "tool" if passages and passages[0]["source"].startswith("tool#")
             else "retrieval")
     return {"question": item["question"], "standalone": q, "category": item["category"],
             "gated": gated, "refused": refused, "answer": answer, "kind": kind,

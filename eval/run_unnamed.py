@@ -21,7 +21,7 @@ from typing import Any
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
-from llm import answer_stream  # noqa: E402
+from pipeline import answer_text  # noqa: E402
 from names import resolve_names  # noqa: E402
 from retrieve import POOL, passes_threshold, retrieve  # noqa: E402
 from router import _MONOTYPE, _TYPE_TEAM, route  # noqa: E402
@@ -40,7 +40,7 @@ async def _score(item: dict[str, Any], verbose: bool) -> dict[str, Any]:
     vec = _rank(item, await retrieve(q, k=POOL, allow_monotype=mono))
     answer_ok: bool | None = None
     if item["expect_keywords"]:
-        answer = "".join([t async for t in answer_stream(q, passages)]) if gated else ""
+        answer = (await answer_text(q, passages))[0] if gated else ""
         answer_ok = all(_squash(k) in _squash(answer) for k in item["expect_keywords"])
         if verbose:
             print(f"    {answer.strip()[:300]!r}")
