@@ -36,7 +36,8 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from retrieve import passes_threshold
 from router import route, find_entity_names   # noqa: E402
-from llm import answer_stream, condense_question    # noqa: E402
+from llm import condense_question    # noqa: E402
+from pipeline import answer_text    # noqa: E402
 from names import resolve_names    # noqa: E402
 import verify    # noqa: E402
 
@@ -95,8 +96,21 @@ def _citation_problem(answer: str, n_passages: int) -> str | None:
     return None
 
 
+_CALC_TOOLS = ("tool#damage_calc", "tool#ohko_search", "tool#survive_search")
+
+
+def _calc_statement(passages) -> str:
+    """The opening of a calculator result (who hits whom, with what, for how much), from
+    either the router's tool passage or the agent's "Result of tool(args):" passage."""
+    c = passages[0]["content"] if passages else ""
+    if c.startswith("Result of "):
+        c = c.split("\n", 1)[-1]
+    return re.sub(r"\s+", " ", c)[:110]
+
+
 async def _full_answer(q, passages):
-    return "".join([tok async for tok in answer_stream(q, passages)])
+    """(answer, the passages it was written from): /ask's path, agent retry included."""
+    return await answer_text(q, passages)
 
 
 async def main():
@@ -114,6 +128,7 @@ async def main():
     answerable = fu_hits = fu_total = leaks = para_hits = para_total = 0
     cite_ok = cite_total = 0
     anchor_ok = anchor_total = 0
+    calc_ok = calc_total = 0
 
     for item in questions:
         q = item["question"]
@@ -129,9 +144,20 @@ async def main():
             para_total += 1
             if item.get("no_answer"):
                 ok = (not passes_threshold(pp)
-                      or "don't know" in (await _full_answer(p, pp)).lower())
+                      or "don't know" in (await _full_answer(p, pp))[0].lower())
             else:
                 ok = _src_hit(item, pp)
+                # A calculator paraphrase must also compute what its original computes.
+                # The source check alone passed "Heatran's Earthquake does 82-123 to
+                # Garchomp" for "Can Garchomp one-shot Heatran with Earthquake?".
+                if any(w in _CALC_TOOLS for w in ([item["expect_source"]]
+                       if isinstance(item["expect_source"], str) else item["expect_source"])):
+                    calc_total += 1
+                    if _calc_statement(pp) == _calc_statement(passages):
+                        calc_ok += 1
+                    else:
+                        print(f"  calculation differs: {p!r}\n      original: "
+                              f"{_calc_statement(passages)!r}\n      this:     {_calc_statement(pp)!r}")
             para_hits += ok
             if not ok:
                 print(f"  paraphrase miss: {p!r} (of: {item['question']!r})")
@@ -145,7 +171,7 @@ async def main():
             if not passes_threshold(passages):
                 refuse_ok += 1
                 refuse_gate += 1
-            elif "don't know" in (await _full_answer(q, passages)).lower():
+            elif "don't know" in (await _full_answer(q, passages))[0].lower():
                 refuse_ok += 1
             else:
                 print(f"  refusal miss: {item['question']!r} -> asked as: {q!r}")
@@ -164,7 +190,7 @@ async def main():
         kws = item.get("expect_keywords") or []
         if kws:
             faith_total += 1
-            raw_ans = await _full_answer(q, passages)
+            raw_ans, passages = await _full_answer(q, passages)
             # a refusal has nothing to cite; everything else must cite real passages
             if "don't know" not in raw_ans.lower():
                 cite_total += 1
@@ -218,6 +244,7 @@ async def main():
           f"{refuse_gate} gate, {refuse_ok - refuse_gate} generator) |")
     print(f"| Ungrounded entity mentions | {leaks} (over {faith_total} generated answers) |")
     print(f"| Anchor support (cited sentences) | {pct(anchor_ok, anchor_total)} ({anchor_ok}/{anchor_total}) |")
+    print(f"| Calculator paraphrases computing their original's calculation (report only) | {pct(calc_ok, calc_total)} ({calc_ok}/{calc_total}) |")
 
     if (hits < answerable or fu_hits < fu_total or refuse_ok < refuse_total
             or leaks or para_hits < para_total or faith < faith_total
