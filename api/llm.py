@@ -88,7 +88,11 @@ def _build_prompt(question: str, passages: list[dict]) -> str:
     if any(p.get("corpus") in ("smogon", "crystal_battle")
            or (p.get("source") or "").startswith(("smogon#", "gen9ou_chaos#", "gen2ou_chaos#"))
            for p in passages):
-        directive = " Start your answer by naming the format this applies to (e.g. \"In Gen 9 OU, ...\")."
+        # conditional on what the answer USES: one usage passage among eight used to
+        # make a plain move fact open "In Gen 9 OU" with nothing cited saying so
+        directive = (" If your answer uses competitive analysis or usage statistics, start it "
+                     "by naming the format they apply to (e.g. \"In Gen 9 OU, ...\"); "
+                     "otherwise name no format.")
     return f"Context:\n{ctx}\n\nQuestion: {question}\n\nAnswer (with [n] citations):{directive}"
 
 
