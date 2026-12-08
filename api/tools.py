@@ -165,8 +165,13 @@ def type_matchup(attacking_type: str, defender: str, via_move: str | None = None
                "is not very effective against" if mult < 1 else
                "deals neutral damage to")
     prefix = f"{via_move} is a {att}-type move. " if via_move else ""
+    # the same fact from the defender's side: "does X resist Y" is asked as often as
+    # "is Y effective against X", and narrators garbled the attacker-side wording alone
+    who = mon["name"] if mon else def_types[0]
+    stance = ("is immune to" if mult == 0 else "is weak to" if mult > 1 else
+              "resists" if mult < 1 else "neither resists nor is weak to")
     lines = [f"Type matchup, computed from the type chart: {prefix}{att} {verdict} {target}, "
-             f"overall {mult:g}x ({', '.join(parts)})."]
+             f"overall {mult:g}x ({', '.join(parts)}). {who} {stance} {via_move or att}."]
 
     # a Ground-vs-Flying immunity is conditional, not absolute
     if att == "Ground" and "Flying" in def_types and mult == 0:
