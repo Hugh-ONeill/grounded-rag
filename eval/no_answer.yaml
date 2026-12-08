@@ -1,0 +1,84 @@
+# Questions the system must NOT answer: nothing in the corpus or the tools holds the answer.
+# The main gold set has five of these and three are trivially off-topic, so the refusal
+# gate's threshold was being fitted to almost nothing. Written 2026-12-07, all at once and
+# BEFORE any was run; none is removed for failing. A question is dropped only if reading
+# the retrieved passages shows the corpus really does answer it (then it was a bad
+# no-answer question, and the header of the run says so).
+#
+# Scored by eval/run_no_answer.py as its own report, not part of run_eval or the pre-push
+# gate. A question passes when the gate refuses it or the generator says it doesn't know.
+#   category: off_topic       nothing to do with Pokemon
+#             other_game      games and franchises the corpus does not cover
+#             pokemon_absent  Pokemon topics outside the corpus (anime, cards, sales, news)
+#             data_absent     competitive data the corpus does not hold (other formats,
+#                             win rates, tournament results); the dangerous kind, because
+#                             a nearby document looks like an answer
+#             unknowable      about the asker, not the world
+
+# ---- Off-topic ----
+- question: "How do I reverse a linked list in Python?"
+  category: off_topic
+- question: "What is 17 times 23?"
+  category: off_topic
+- question: "How long should I boil an egg for a soft yolk?"
+  category: off_topic
+- question: "Who is the current president of France?"
+  category: off_topic
+
+# ---- Other games ----
+- question: "What is the best starting class in Elden Ring?"
+  category: other_game
+- question: "How do I evolve Agumon into Greymon in Digimon World?"
+  category: other_game
+- question: "Which Yu-Gi-Oh card has the highest attack points?"
+  category: other_game
+- question: "Who is the final boss of The Legend of Zelda: Breath of the Wild?"
+  category: other_game
+
+# ---- Pokemon topics the corpus does not cover ----
+- question: "Who voices Ash Ketchum in the English dub of the anime?"
+  category: pokemon_absent
+- question: "How much is a first edition holographic Charizard card worth?"
+  category: pokemon_absent
+- question: "How many copies did Pokemon Scarlet and Violet sell worldwide?"
+  category: pokemon_absent
+- question: "When is the next Pokemon Presents broadcast?"
+  category: pokemon_absent
+- question: "Which Pokemon plush is the best seller at the Pokemon Center store?"
+  category: pokemon_absent
+
+# ---- Competitive data the corpus does not hold ----
+- question: "What is Kingambit's usage rate in Gen 9 Ubers?"
+  category: data_absent
+- question: "What was the most used Pokemon in Gen 5 OU?"
+  category: data_absent
+- question: "What EV spread does Flutter Mane usually run in VGC Regulation H?"
+  category: data_absent
+- question: "What is the win rate of rain teams on the Gen 9 OU ladder?"
+  category: data_absent
+- question: "Who won the 2025 Pokemon World Championships in the Masters division?"
+  category: data_absent
+- question: "What is Great Tusk's usage rate in Gen 9 National Dex?"
+  category: data_absent
+
+# ---- Unknowable ----
+- question: "What team did I use in my last ladder game?"
+  category: unknowable
+- question: "What is my current Pokemon Showdown rating?"
+  category: unknowable
+
+# ---- Follow-ups whose standalone form is unanswerable ----
+- question: "How much does it cost on eBay?"
+  category: pokemon_absent
+  history:
+    - role: user
+      content: "What does Leftovers do?"
+    - role: assistant
+      content: "Leftovers restores 1/16 of the holder's maximum HP at the end of each turn [1]."
+- question: "What was its usage in Gen 9 Ubers?"
+  category: data_absent
+  history:
+    - role: user
+      content: "What item does Kingambit most commonly run in Gen 9 OU?"
+    - role: assistant
+      content: "In Gen 9 OU, Kingambit most commonly holds Leftovers [1]."
