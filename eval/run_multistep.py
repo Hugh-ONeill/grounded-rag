@@ -54,15 +54,22 @@ async def main() -> None:
     here = Path(__file__).parent
     items = yaml.safe_load((here / "multistep.yaml").read_text())
     pfile = here / "multistep_paraphrases.yaml"
-    paras = ({e["question"]: e["paraphrases"] for e in yaml.safe_load(pfile.read_text())}
-             if pfile.exists() else {})
+    # per original: [(paraphrase, its expect groups)]; see the header of that file for
+    # which paraphrases carry their own expectation
+    paras: dict[str, list[tuple[str, Any]]] = {}
+    for e in (yaml.safe_load(pfile.read_text()) if pfile.exists() else []):
+        paras[e["question"]] = [
+            (p["question"], p["expect"]) if isinstance(p, dict) else (p, e.get("expect"))
+            for p in e["paraphrases"]]
     score: dict[str, list[bool]] = defaultdict(list)
     para_score: dict[str, list[bool]] = defaultdict(list)
     for item in items:
-        for i, q in enumerate([item["question"], *paras.get(item["question"], [])]):
+        cases = [(item["question"], None), *paras.get(item["question"], [])]
+        for i, (q, own) in enumerate(cases):
+            expect = own or item["expect"]
             answer, passages = await _answer(q)
             refused = answer.strip() == REFUSAL or "don't know" in answer.lower()
-            missing = item["expect"] if refused else _matches(answer, item["expect"])
+            missing = expect if refused else _matches(answer, expect)
             ok = not missing
             (para_score if i else score)[item["category"]].append(ok)
             if args.verbose or not ok:
