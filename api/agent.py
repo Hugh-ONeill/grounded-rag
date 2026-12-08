@@ -44,6 +44,11 @@ async def call_tool(name: str, args: dict[str, Any]) -> tuple[str, bool]:
     try:
         res = await mcp_server.mcp.call_tool(name, args)
     except Exception as e:  # unknown tool, bad argument types, ToolError
+        # a missing argument arrives as a page of validation output; say it in a line
+        missing = re.findall(r"^(\w+)\n\s+Field required", str(e), re.M)
+        if missing:
+            return (f"ERROR: {name} needs the argument(s) {', '.join(missing)}. "
+                    f"Call it again with them."), True
         return f"ERROR: {e}", True
     text = "\n".join(getattr(c, "text", "") for c in res.content)
     return text, bool(res.is_error)

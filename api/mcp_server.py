@@ -363,9 +363,9 @@ def speed_check(
 
 @mcp.tool()
 def damage_calc(
-    attacker: Annotated[str, Field(description="Attacking Pokemon")],
-    move: Annotated[str, Field(description="Move used")],
-    defender: Annotated[str, Field(description="Defending Pokemon")],
+    attacker: Annotated[str, Field(description="Attacking Pokemon (required)")],
+    move: Annotated[str, Field(description="Move used (required)")],
+    defender: Annotated[str, Field(description="Defending Pokemon (required)")],
     attacker_item: Annotated[str, Field(description="e.g. 'Choice Band'. Empty = none.")] = "",
     defender_item: Annotated[str, Field(description="e.g. 'Assault Vest'. Empty = none.")] = "",
     attacker_boosts: Annotated[dict[str, int], Field(description=f"Stat stages, e.g. {{'attack': 2}} after Swords Dance. Keys: {STAT_KEYS}. Empty = none.")] = {},
@@ -441,9 +441,9 @@ _NEUTRAL_NATURES = {"Hardy", "Docile", "Serious", "Bashful", "Quirky"}
 
 @mcp.tool()
 def ohko_search(
-    attacker: Annotated[str, Field(description="Attacking Pokemon")],
-    move: Annotated[str, Field(description="Move used")],
-    defender: Annotated[str, Field(description="Defending Pokemon")],
+    attacker: Annotated[str, Field(description="Attacking Pokemon (required)")],
+    move: Annotated[str, Field(description="Move used (required)")],
+    defender: Annotated[str, Field(description="Defending Pokemon (required)")],
 ) -> dict[str, Any]:
     """What the attacker would NEED for this move to OHKO: escalates nature, EVs, item
     and battle state step by step and reports the first rung that kills, or that nothing
@@ -457,9 +457,9 @@ def ohko_search(
 
 @mcp.tool()
 def survive_search(
-    attacker: Annotated[str, Field(description="Attacking Pokemon")],
-    move: Annotated[str, Field(description="Move used")],
-    defender: Annotated[str, Field(description="The Pokemon that wants to survive the hit")],
+    attacker: Annotated[str, Field(description="Attacking Pokemon (required)")],
+    move: Annotated[str, Field(description="Move used (required)")],
+    defender: Annotated[str, Field(description="The Pokemon that wants to survive the hit (required)")],
     attacker_item: Annotated[str, Field(description="e.g. 'Choice Band'. Empty = none.")] = "",
     attacker_nature: Annotated[str, Field(description="Empty = neutral.")] = "",
     attacker_evs: Annotated[dict[str, int], Field(description="e.g. {'attack': 252}. Empty = 0 EVs.")] = {},
