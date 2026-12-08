@@ -299,6 +299,19 @@ re-ingest pushed one already-marginal paraphrase out of the top 8, which exposed
 leg ranking a hit on "get" (729 chunks) the same as a hit on the phrase "Sleeping Pokémon"
 (26). The leg now searches rare phrases alongside rare words and orders by rarity.
 
+**The refusal gate turned out to be a pre-filter, and a harder test set is what showed it.**
+The gold set's five unanswerable questions (the capital of France, a World Series winner) all
+scored near zero on the reranker, so the gate looked decisive. [eval/no_answer.yaml](eval/no_answer.yaml)
+adds 23 written to be harder: other games, Pokemon topics the corpus lacks, and competitive
+data it does not hold. All 23 were refused, but the gate refused only 9. "What was the most
+used Pokemon in Gen 5 OU?" scores 1.000 against the Gen 2 and Gen 9 rankings, because a
+cross-encoder judges topical fit, not whether the passage holds this particular answer. The
+no-answer scores span 0 to 1.000 and the answerable ones 0.593 to 1.0, so no threshold
+separates them; the same rule that disqualified two other rerankers disqualifies this one on
+realistic questions. The other 14 were refused by the generator's strict grounding prompt.
+The gate stays as a cheap filter that skips generation for off-topic questions; the grounded
+generator is the real safeguard.
+
 ## Evaluation
 
 Run it yourself: `python -m eval.run_eval`. Over 110 gold questions (99 single-turn answerable,
@@ -489,6 +502,7 @@ python -m venv .venv && .venv/bin/pip install -e './api[dev]'
 .venv/bin/python -m eval.run_eval          # the gate: 110 gold questions + paraphrases
 .venv/bin/python -m eval.run_multistep     # two-hop and count questions through /ask's path
 .venv/bin/python -m eval.run_unnamed       # typos, descriptions, nicknames
+.venv/bin/python -m eval.run_no_answer     # 23 questions that must be refused
 .venv/bin/python -m eval.run_agent --set gold   # a model calling the MCP tools freely
 ```
 

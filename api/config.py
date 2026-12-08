@@ -72,6 +72,13 @@ class Settings(BaseSettings):
     # (telegraphic stat text scores low even when it directly answers), off-topic
     # tops at 0.059. MiniLM chosen over bge-reranker-v2-m3, whose off-topic floor
     # (0.500) sat inside its answerable band.
+    # What this gate is and is not (measured 2026-12-07 on eval/no_answer.yaml, 23
+    # no-answer questions wider than the gold's five): it refuses the off-topic ones
+    # (9 of 23) and saves their generation. It cannot refuse a question that sits next
+    # to real data: "What was the most used Pokemon in Gen 5 OU?" scores 1.000 against
+    # the Gen 2 and Gen 9 rankings, so the no-answer band (0 to 1.000) covers the whole
+    # answerable band (0.593 to 1.0) and no threshold separates them. Those 14 were all
+    # refused by the generator's grounding prompt. Keep this as a cheap pre-filter.
     min_rerank_score: float = 0.08
     # Added to a passage's rerank score when its title contains one of the
     # question's rare (IDF-selected) terms: entity-titled docs must outrank
