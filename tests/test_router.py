@@ -35,6 +35,7 @@ from eval.run_eval import _src_hit  # noqa: E402
 STUB_SOURCE = "retrieval#stub"
 # these tests need no Ollama: shape detection is the regexes only (needs_agent)
 settings.multistep_classifier = False
+settings.llm_tool_args = False   # calculator arguments by the regex parse, not the LLM
 
 
 # ============================================================
@@ -125,3 +126,21 @@ def test_single_step_gold_stays_on_the_router() -> None:
         qs += e["paraphrases"]
     qs += [it["question"] for it in yaml.safe_load((ROOT / "eval/unnamed.yaml").read_text())]
     assert [q for q in qs if router.needs_agent(q)] == []
+
+
+# ---- Calculator arguments filled by the LLM (agent._ground keeps them honest) ----
+
+def test_ground_drops_unasked_modifiers_and_applies_the_nature_convention() -> None:
+    import agent
+    args = {"attacker": "Garchomp", "attacker_nature": "Adamant", "attacker_item": "Choice Band",
+            "attacker_standard_set": True, "defender": "Garganacl"}
+    agent._ground(args, "What would Garganacl need to survive Choice Band Garchomp's Earthquake?")
+    assert args == {"attacker": "Garchomp", "attacker_item": "Choice Band", "defender": "Garganacl"}
+
+    args = {"defender": "Milotic", "defender_nature": "bold", "defender_evs": {"hp": 252}}
+    agent._ground(args, "Does Garchomp's Earthquake OHKO a bold max hp Milotic?")
+    assert args["defender_evs"] == {"hp": 252, "defense": 252} and args["defender_nature"] == "bold"
+
+    args = {"attacker_standard_set": True, "defender_standard_set": True}
+    agent._ground(args, "Does standard Kingambit's Sucker Punch OHKO standard Dragapult?")
+    assert args == {"attacker_standard_set": True, "defender_standard_set": True}

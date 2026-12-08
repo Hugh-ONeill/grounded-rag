@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     # (regexes, free) and then, when this is on, by a one-word LLM classification
     # (~180 ms): the regexes caught 42 of 67 unseen rewordings, the classifier 65.
     multistep_agent: bool = True
+    # Damage, OHKO and survive questions: the router picks the calculator, the LLM fills
+    # its arguments (agent.fill), instead of the regex parse that guesses the attacker by
+    # distance to the move name. Off, the regex parse runs (as in the routing tests).
+    llm_tool_args: bool = True
     multistep_classifier: bool = True
 
     # HNSW search breadth for the vector leg (pgvector hnsw.ef_search; raised to the

@@ -419,6 +419,19 @@ async def route(question: str, corpus: str | None = None) -> list[dict]:
         if p:
             return p
 
+    # Calculator questions: the patterns below decide which calculator applies, and the
+    # LLM reads the arguments off the question. The regex parse that follows is the
+    # fallback (and what runs with llm_tool_args off).
+    if settings.llm_tool_args and len(mons) >= 2 and _find_moves(question):
+        calc = ("survive_search" if _SURVIVE_HOW.search(question)
+                else "ohko_search" if _OHKO_HOW.search(question)
+                else "damage_calc" if _DAMAGE.search(question) else None)
+        if calc:
+            import agent  # deferred: agent -> mcp_server -> router
+            filled = await agent.fill(calc, question)
+            if filled:
+                return filled
+
     # "what would X need to survive Y's Z" -> defensive escalation search
     if _SURVIVE_HOW.search(question) and len(mons) >= 2:
         q0, by_mon, fb_atk, _fb_dfn, field = _parse_mods(question, mons)
