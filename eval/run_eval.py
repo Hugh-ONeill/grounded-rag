@@ -38,6 +38,7 @@ from retrieve import passes_threshold
 from router import route, find_entity_names   # noqa: E402
 from llm import answer_stream, condense_question    # noqa: E402
 from names import resolve_names    # noqa: E402
+import verify    # noqa: E402
 
 
 # A match must end on a segment boundary. The substring rule exists so
@@ -112,6 +113,7 @@ async def main():
     hits = faith = faith_total = refuse_ok = refuse_total = refuse_gate = 0
     answerable = fu_hits = fu_total = leaks = para_hits = para_total = 0
     cite_ok = cite_total = 0
+    anchor_ok = anchor_total = 0
 
     for item in questions:
         q = item["question"]
@@ -171,6 +173,15 @@ async def main():
                     cite_ok += 1
                 else:
                     print(f"  citation miss: {item['question']!r}: {problem}")
+            # anchor support: every number and known name in a cited sentence must be
+            # in a passage that sentence cites (verify.py).
+            for row in verify.check(raw_ans, passages, q):
+                anchor_total += 1
+                if row["missing"]:
+                    print(f"  unsupported anchor {row['missing']} in answer to "
+                          f"{item['question']!r}: {row['sentence'][:110]!r}")
+                else:
+                    anchor_ok += 1
             if all(k.lower() in raw_ans.lower() for k in kws):
                 faith += 1
             else:
@@ -206,10 +217,11 @@ async def main():
     print(f"| Refusal precision (no-answer) | {pct(refuse_ok, refuse_total)} ({refuse_ok}/{refuse_total}: "
           f"{refuse_gate} gate, {refuse_ok - refuse_gate} generator) |")
     print(f"| Ungrounded entity mentions | {leaks} (over {faith_total} generated answers) |")
+    print(f"| Anchor support (cited sentences) | {pct(anchor_ok, anchor_total)} ({anchor_ok}/{anchor_total}) |")
 
     if (hits < answerable or fu_hits < fu_total or refuse_ok < refuse_total
             or leaks or para_hits < para_total or faith < faith_total
-            or cite_ok < cite_total):
+            or cite_ok < cite_total or anchor_ok < anchor_total):
         sys.exit(1)
 
 
