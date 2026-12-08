@@ -70,6 +70,11 @@ async def main() -> None:
             answer, passages = await _answer(q)
             refused = answer.strip() == REFUSAL or "don't know" in answer.lower()
             missing = expect if refused else _matches(answer, expect)
+            # reject: phrases a correct answer cannot contain. Keywords alone pass an answer
+            # that says "resists" inside "does not state whether it resists".
+            said = [r for r in item.get("reject", []) if not _matches(answer, [[r]])]
+            if said and not refused:
+                missing = [*missing, [f"must not say: {r}" for r in said]]
             ok = not missing
             (para_score if i else score)[item["category"]].append(ok)
             if args.verbose or not ok:

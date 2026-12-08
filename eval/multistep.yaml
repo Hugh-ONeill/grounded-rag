@@ -60,18 +60,21 @@
 
 - question: "What is the base Speed of the second most used Pokemon in Gen 9 OU?"
   category: two_hop
-  # Kingambit (22.5%), base Speed 50
-  expect: [["Kingambit"], ["50"]]
+  # Gholdengo (24.5%), base Speed 84   (2026-11 snapshot; was Kingambit, 50)
+  expect: [["Gholdengo"], ["84"]]
 
 - question: "Is the third most used Pokemon in Gen 9 OU faster than the most used one?"
   category: two_hop
-  # Gholdengo (84) vs Great Tusk (87)
-  expect: [["Gholdengo"], ["Great Tusk"], ["no", "slower", "is not", "isn't"]]
+  # Kingambit (50) vs Great Tusk (87)   (2026-11 snapshot; was Gholdengo, 84)
+  expect: [["Kingambit"], ["Great Tusk"], ["no", "slower", "is not", "isn't"]]
 
 - question: "Does Iron Valiant's top statistical counter in Gen 9 OU resist Moonblast?"
   category: two_hop
-  # Comfey (86.1%), pure Fairy: Fairy on Fairy is neutral
-  expect: [["Comfey"], ["no", "neutral", "does not", "doesn't"]]
+  # Venusaur (73%), Grass / Poison: Fairy is 0.5x, so yes   (2026-11 snapshot; was Comfey, neutral)
+  expect: [["Venusaur"], ["yes", "resists", "resistant", "not very effective", "0.5", "half"]]
+  # added 2026-12-08 after reading two paraphrase answers the keywords passed: one said the
+  # passages do not state whether Venusaur resists it, one said Moonblast "is not resisted"
+  reject: ["not resisted", "does not resist", "doesn't resist", "not explicitly state", "does not contain"]
 
 - question: "Is Make It Rain effective against Gholdengo's top statistical counter in Gen 9 OU?"
   category: two_hop

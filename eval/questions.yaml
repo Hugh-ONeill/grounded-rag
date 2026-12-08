@@ -114,7 +114,7 @@
 # ---- Tera types ----
 - question: "What Tera type does Zamazenta most commonly use?"
   expect_source: "gen9ou_chaos#Zamazenta"
-  expect_keywords: ["fire"]
+  expect_keywords: ["steel"]
 
 - question: "What is Raging Bolt's most common Tera type?"
   expect_source: "gen9ou_chaos#Raging Bolt"
@@ -123,7 +123,7 @@
 # ---- Usage ----
 - question: "How much of the Gen 9 OU ladder uses Great Tusk?"
   expect_source: "gen9ou_chaos#Great Tusk"
-  expect_keywords: ["32"]
+  expect_keywords: ["30.8"]
 
 # ---- Checks & counters (retrieval-only; answer phrasing varies) ----
 - question: "What checks or counters Great Tusk?"
@@ -472,7 +472,7 @@
 # ---- Speed tiers ----
 - question: "What outspeeds Garchomp?"
   expect_source: "tool#speed_tiers"
-  expect_keywords: ["deoxys"]
+  expect_keywords: ["dragapult"]
 
 - question: "Who is faster than Kingambit?"
   expect_source: "tool#speed_tiers"
@@ -480,7 +480,7 @@
 
 - question: "What outspeeds Dragapult in Gen 9 OU?"
   expect_source: "tool#speed_tiers"
-  expect_keywords: ["deoxys", "scarf"]
+  expect_keywords: ["scarf", "zamazenta"]
 
 - question: "What does my team of Kingambit, Gholdengo, Great Tusk, Landorus-Therian, Dragapult, and Slowking-Galar outspeed?"
   expect_source: "tool#speed_tiers"
@@ -513,11 +513,11 @@
 
 - question: "What is the strongest type in Gen 9 Monotype?"
   expect_source: "gen9monotype_matchup#type_rankings"
-  expect_keywords: ["steel"]
+  expect_keywords: ["dragon"]
 
 - question: "What is the fastest Pokémon on a Steel monotype team?"
   expect_source: "tool#monotype_stat_query"
-  expect_keywords: ["iron treads"]
+  expect_keywords: ["cobalion"]
 
 - question: "Which Steel-type teammates pair well with Gholdengo in monotype?"
   expect_source: "tool#recommend_teammates"

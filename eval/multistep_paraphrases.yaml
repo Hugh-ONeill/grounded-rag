@@ -75,15 +75,15 @@
   - What's the base Speed of the Pokemon that is the second most frequent pick in Gen 9 OU?
 
 - question: Is the third most used Pokemon in Gen 9 OU faster than the most used one?
-  expect: [[Gholdengo], [Great Tusk], ['no', slower, lower, does not, doesn't, is not, isn't]]
+  expect: [[Kingambit], [Great Tusk], ['no', slower, lower, does not, doesn't, is not, isn't]]
   paraphrases:
   - question: 'Compare the speed of the #1 most used Pokemon in Gen 9 OU to the third most used Pokemon.'
-    expect: [[Gholdengo], [Great Tusk], [faster, slower, higher, lower, outspeeds]]
+    expect: [[Kingambit], [Great Tusk], [faster, slower, higher, lower, outspeeds]]
   - Does the third most popular Pokemon in Gen 9 OU have a higher speed stat than the top used one?
   - Is the Pokemon ranked third in usage for Gen 9 OU outspeeding the most used Pokemon?
 
 - question: Does Iron Valiant's top statistical counter in Gen 9 OU resist Moonblast?
-  expect: [[Comfey], ['no', neutral, neutrally, does not, doesn't, is not, isn't]]
+  expect: [[Venusaur], ['yes', resists, resistant, not very effective, '0.5', half]]
   paraphrases:
   - Is the best statistical counter to Iron Valiant in Gen 9 OU resistant to Moonblast?
   - Does the highest-stat counter for Iron Valiant in Gen 9 OU have a resistance to Moonblast?
