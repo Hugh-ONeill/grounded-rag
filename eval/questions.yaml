@@ -4,6 +4,9 @@
 #   expect_source   : substring that should appear in a retrieved chunk's source (retrieval check)
 #   expect_keywords : terms the answer should contain (faithfulness proxy); [] = retrieval-only
 #   no_answer: true : corpus should NOT answer -> tests the "I don't know" gate
+#   A keyword that starts with "=" is computed from the usage data when the eval runs
+#   (eval/derived.py), so that a stats refresh does not stale it: "=top('gen9ou',
+#   'Kingambit', 'Items')" is Kingambit's most common item, whatever it is this month.
 #   A source ending in "$" must match exactly (one section, not the sections nested under
 #   it). A keyword entry may be a list of alternatives, any one of which will do. Both added
 #   2026-12-07: "entry hazards" is what Bulbapedia calls what the item text calls "traps",
@@ -35,32 +38,32 @@
 # ---- Items ----
 - question: "What item does Kingambit most commonly run in Gen 9 OU?"
   expect_source: "gen9ou_chaos#Kingambit"
-  expect_keywords: ["leftovers"]
+  expect_keywords: ["=top('gen9ou', 'Kingambit', 'Items')"]
 
 - question: "What is Gholdengo's most common held item?"
   expect_source: "gen9ou_chaos#Gholdengo"
-  expect_keywords: ["balloon"]
+  expect_keywords: ["=top('gen9ou', 'Gholdengo', 'Items')"]
 
 - question: "Which item does Dragapult run most often?"
   expect_source: "gen9ou_chaos#Dragapult"
-  expect_keywords: ["specs"]
+  expect_keywords: ["=top('gen9ou', 'Dragapult', 'Items')"]
 
 - question: "What item is most common on Landorus-Therian?"
   expect_source: "gen9ou_chaos#Landorus-Therian"
-  expect_keywords: ["helmet"]
+  expect_keywords: ["=top('gen9ou', 'Landorus-Therian', 'Items')"]
 
 - question: "What item does Ogerpon-Wellspring hold?"
   expect_source: ["gen9ou_chaos#Ogerpon-Wellspring", "smogon#Ogerpon-Wellspring (gen9ou)", "item#Wellspring Mask"]
-  expect_keywords: ["mask"]
+  expect_keywords: ["=top('gen9ou', 'Ogerpon-Wellspring', 'Items')"]
 
 - question: "What is the most common item on Iron Valiant?"
   expect_source: "gen9ou_chaos#Iron Valiant"
-  expect_keywords: ["booster"]
+  expect_keywords: ["=top('gen9ou', 'Iron Valiant', 'Items')"]
 
 # ---- Moves ----
 - question: "What is Great Tusk's most common move in Gen 9 OU?"
   expect_source: "gen9ou_chaos#Great Tusk"
-  expect_keywords: ["spin"]
+  expect_keywords: ["=top('gen9ou', 'Great Tusk', 'Moves')"]
 
 - question: "What priority move does Kingambit usually carry?"
   expect_source: ["gen9ou_chaos#Kingambit", "smogon#Kingambit (gen9ou)"]
@@ -80,7 +83,7 @@
 
 - question: "What is Garganacl's most used move?"
   expect_source: "gen9ou_chaos#Garganacl"
-  expect_keywords: ["salt"]
+  expect_keywords: ["=top('gen9ou', 'Garganacl', 'Moves')"]
 
 - question: "Which moves does Ting-Lu commonly run?"
   expect_source: ["gen9ou_chaos#Ting-Lu", "smogon#Ting-Lu (gen9ou)"]
@@ -97,7 +100,7 @@
 
 - question: "What ability does Zamazenta have in Gen 9 OU?"
   expect_source: ["gen9ou_chaos#Zamazenta", "smogon#Zamazenta (gen9ou)", "pokedex#Zamazenta"]
-  expect_keywords: ["dauntless"]
+  expect_keywords: ["=top('gen9ou', 'Zamazenta', 'Abilities')"]
 
 - question: "What is Ting-Lu's ability?"
   expect_source: "#Ting-Lu"
@@ -105,7 +108,7 @@
 
 - question: "What is Slowking-Galar's most common ability?"
   expect_source: "gen9ou_chaos#Slowking-Galar"
-  expect_keywords: ["regenerator"]
+  expect_keywords: ["=top('gen9ou', 'Slowking-Galar', 'Abilities')"]
 
 - question: "What ability does Iron Moth use?"
   expect_source: "#Iron Moth"
@@ -114,16 +117,16 @@
 # ---- Tera types ----
 - question: "What Tera type does Zamazenta most commonly use?"
   expect_source: "gen9ou_chaos#Zamazenta"
-  expect_keywords: ["steel"]
+  expect_keywords: ["=top('gen9ou', 'Zamazenta', 'Tera Types')"]
 
 - question: "What is Raging Bolt's most common Tera type?"
   expect_source: "gen9ou_chaos#Raging Bolt"
-  expect_keywords: ["fairy"]
+  expect_keywords: ["=top('gen9ou', 'Raging Bolt', 'Tera Types')"]
 
 # ---- Usage ----
 - question: "How much of the Gen 9 OU ladder uses Great Tusk?"
   expect_source: "gen9ou_chaos#Great Tusk"
-  expect_keywords: ["30.8"]
+  expect_keywords: ["=usage('gen9ou', 'Great Tusk')"]
 
 # ---- Checks & counters (retrieval-only; answer phrasing varies) ----
 - question: "What checks or counters Great Tusk?"
@@ -158,15 +161,15 @@
 # ---- Aggregations (answered by the synthetic usage-rankings documents) ----
 - question: "What is the most used Pokemon in Gen 2 OU?"
   expect_source: "gen2ou_chaos#usage_rankings"
-  expect_keywords: ["snorlax"]
+  expect_keywords: ["=rank('gen2ou')"]
 
 - question: "What is the most used Pokemon in Gen 9 OU?"
   expect_source: "gen9ou_chaos#usage_rankings"
-  expect_keywords: ["great tusk"]
+  expect_keywords: ["=rank('gen9ou')"]
 
 - question: "Which Pokemon appears on almost every Gen 2 OU team?"
   expect_source: "gen2ou_chaos#usage_rankings"
-  expect_keywords: ["snorlax"]
+  expect_keywords: ["=rank('gen2ou')"]
 
 # ---- General knowledge (pokeapi corpus: species, moves, abilities, learnsets) ----
 - question: "What type is Scizor?"
@@ -256,7 +259,7 @@
 # ---- Usage-vs-movepool intent (same entity, different question verbs) ----
 - question: "What moves does Marowak use in Gen 2 OU?"
   expect_source: "gen2ou_chaos#Marowak"
-  expect_keywords: ["earthquake"]
+  expect_keywords: ["=top('gen2ou', 'Marowak', 'Moves')"]
 
 - question: "What moves can Marowak learn?"
   expect_source: "learnset#Marowak"
@@ -410,7 +413,7 @@
     - role: assistant
       content: "In Gen 9 OU, Kingambit most commonly holds Leftovers [1]."
   expect_source: "gen9ou_chaos#Gholdengo"
-  expect_keywords: ["balloon"]
+  expect_keywords: ["=top('gen9ou', 'Gholdengo', 'Items')"]
 
 - question: "What moves does it usually run?"
   history:
@@ -429,7 +432,7 @@
     - role: assistant
       content: "In Gen 9 OU, the most used Pokemon is Kingambit [1]."
   expect_source: "gen9ou_chaos#Kingambit"
-  expect_keywords: ["leftovers"]
+  expect_keywords: ["=top('gen9ou', 'Kingambit', 'Items')"]
 
 # condensed question must still route into the type-matchup tool
 - question: "Is it weak to Fighting?"
@@ -472,7 +475,7 @@
 # ---- Speed tiers ----
 - question: "What outspeeds Garchomp?"
   expect_source: "tool#speed_tiers"
-  expect_keywords: ["dragapult"]
+  expect_keywords: ["=outspeeds('gen9ou', 'Garchomp')"]
 
 - question: "Who is faster than Kingambit?"
   expect_source: "tool#speed_tiers"
@@ -480,7 +483,7 @@
 
 - question: "What outspeeds Dragapult in Gen 9 OU?"
   expect_source: "tool#speed_tiers"
-  expect_keywords: ["scarf", "zamazenta"]
+  expect_keywords: ["=outspeeds('gen9ou', 'Dragapult')"]
 
 - question: "What does my team of Kingambit, Gholdengo, Great Tusk, Landorus-Therian, Dragapult, and Slowking-Galar outspeed?"
   expect_source: "tool#speed_tiers"
@@ -493,15 +496,15 @@
 
 - question: "What are the core Pokémon on a Fairy monotype team?"
   expect_source: "gen9monotype_usage#Fairy"
-  expect_keywords: ["flutter mane"]
+  expect_keywords: ["=mono_top('Fairy')"]
 
 - question: "What moves does Heatran run on Steel monotype teams?"
   expect_source: ["gen9monotype_set#Steel-Heatran", "smogon#Heatran (gen9monotype)"]
-  expect_keywords: ["earth power"]
+  expect_keywords: ["=mono_move('Steel', 'Heatran')"]
 
 - question: "What are common teammates for Heatran on a Steel monotype team?"
   expect_source: ["tool#recommend_teammates", "gen9monotype_set#Steel-Heatran"]
-  expect_keywords: ["gholdengo"]
+  expect_keywords: ["=mono_top('Steel', without=['Heatran'])"]
 
 - question: "What types does a Bug team struggle against in monotype?"
   expect_source: "gen9monotype_matchup#Bug"
@@ -513,23 +516,23 @@
 
 - question: "What is the strongest type in Gen 9 Monotype?"
   expect_source: "gen9monotype_matchup#type_rankings"
-  expect_keywords: ["dragon"]
+  expect_keywords: ["=mono_strongest()"]
 
 - question: "What is the fastest Pokémon on a Steel monotype team?"
   expect_source: "tool#monotype_stat_query"
-  expect_keywords: ["cobalion"]
+  expect_keywords: ["=mono_fastest('Steel')"]
 
 - question: "Which Steel-type teammates pair well with Gholdengo in monotype?"
   expect_source: "tool#recommend_teammates"
-  expect_keywords: ["heatran"]
+  expect_keywords: ["=mono_top('Steel', without=['Gholdengo'])"]
 
 - question: "What are good teammates on a Fairy monotype team?"
   expect_source: "tool#recommend_teammates"
-  expect_keywords: ["flutter mane"]
+  expect_keywords: ["=mono_top('Fairy')"]
 
 - question: "What pairs well with Heatran on a Steel monotype team?"
   expect_source: "tool#recommend_teammates"
-  expect_keywords: ["gholdengo"]
+  expect_keywords: ["=mono_top('Steel', without=['Heatran'])"]
 
 - question: "Build me a Steel monotype team."
   expect_source: "tool#generate_team"
@@ -559,7 +562,7 @@
 
 - question: "Recommend OU teammates for Kingambit."
   expect_source: "tool#recommend_teammates"
-  expect_keywords: ["great tusk"]
+  expect_keywords: ["=top('gen9ou', 'Kingambit', 'Teammates')"]
 
 - question: "Analyze my OU team: Great Tusk, Kingambit, Gholdengo, Dragapult, Corviknight, Iron Valiant."
   expect_source: "tool#analyze_team"

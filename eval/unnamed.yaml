@@ -7,28 +7,31 @@
 #   category       : typo | description | nickname
 #   expect_source  : substring or any-of list, segment-boundary matched (run_eval._src_hit)
 #   expect_keywords: substrings the answer must contain; [] = retrieval-only
+#   A keyword that starts with "=" is computed from the usage data when the eval runs
+#   (eval/derived.py), so that a stats refresh does not stale it: "=top('gen9ou',
+#   'Kingambit', 'Items')" is Kingambit's most common item, whatever it is this month.
 # Not part of run_eval or the pre-push gate.
 
 # ---- Typos: the misspelled name is in no document ----
 - question: "What item does Kingambitt most commonly run in Gen 9 OU?"
   category: typo
   expect_source: "gen9ou_chaos#Kingambit"
-  expect_keywords: ["leftovers"]
+  expect_keywords: ["=top('gen9ou', 'Kingambit', 'Items')"]
 
 - question: "What is Gholdingo's most common held item?"
   category: typo
   expect_source: "gen9ou_chaos#Gholdengo"
-  expect_keywords: ["balloon"]
+  expect_keywords: ["=top('gen9ou', 'Gholdengo', 'Items')"]
 
 - question: "Which item does Dragapul run most often?"
   category: typo
   expect_source: "gen9ou_chaos#Dragapult"
-  expect_keywords: ["specs"]
+  expect_keywords: ["=top('gen9ou', 'Dragapult', 'Items')"]
 
 - question: "What item is most common on Landorous-Theriun?"
   category: typo
   expect_source: "gen9ou_chaos#Landorus-Therian"
-  expect_keywords: ["helmet"]
+  expect_keywords: ["=top('gen9ou', 'Landorus-Therian', 'Items')"]
 
 - question: "What is the base power of Earthqauke?"
   category: typo
@@ -48,7 +51,7 @@
 - question: "What ability does Zamazneta have in Gen 9 OU?"
   category: typo
   expect_source: ["gen9ou_chaos#Zamazenta", "smogon#Zamazenta (gen9ou)"]
-  expect_keywords: ["dauntless"]
+  expect_keywords: ["=top('gen9ou', 'Zamazenta', 'Abilities')"]
 
 - question: "What are the best checks to Great Tuks?"
   category: typo
@@ -117,34 +120,34 @@
 - question: "What does Lando-T most commonly hold in Gen 9 OU?"
   category: nickname
   expect_source: "gen9ou_chaos#Landorus-Therian"
-  expect_keywords: ["helmet"]
+  expect_keywords: ["=top('gen9ou', 'Landorus-Therian', 'Items')"]
 
 - question: "What is Pult's most common item?"
   category: nickname
   expect_source: "gen9ou_chaos#Dragapult"
-  expect_keywords: ["specs"]
+  expect_keywords: ["=top('gen9ou', 'Dragapult', 'Items')"]
 
 - question: "What item does Gambit run most often in OU?"
   category: nickname
   expect_source: "gen9ou_chaos#Kingambit"
-  expect_keywords: ["leftovers"]
+  expect_keywords: ["=top('gen9ou', 'Kingambit', 'Items')"]
 
 - question: "What is the most common item on Ttar in Gen 9 OU?"
   category: nickname
   expect_source: "gen9ou_chaos#Tyranitar"
-  expect_keywords: ["smooth"]
+  expect_keywords: ["=top('gen9ou', 'Tyranitar', 'Items')"]
 
 - question: "What item does Chomp hold most often in OU?"
   category: nickname
   expect_source: "gen9ou_chaos#Garchomp"
-  expect_keywords: ["helmet"]
+  expect_keywords: ["=top('gen9ou', 'Garchomp', 'Items')"]
 
 - question: "What's the most used item on GKing?"
   category: nickname
   expect_source: "gen9ou_chaos#Slowking-Galar"
-  expect_keywords: ["boots"]
+  expect_keywords: ["=top('gen9ou', 'Slowking-Galar', 'Items')"]
 
 - question: "What item does Zama run most in Gen 9 OU?"
   category: nickname
   expect_source: "gen9ou_chaos#Zamazenta"
-  expect_keywords: ["leftovers"]
+  expect_keywords: ["=top('gen9ou', 'Zamazenta', 'Items')"]

@@ -18,13 +18,13 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from pipeline import answer_text  # noqa: E402
 from names import resolve_names  # noqa: E402
 from retrieve import POOL, passes_threshold, retrieve  # noqa: E402
 from router import _MONOTYPE, _TYPE_TEAM, route  # noqa: E402
+from eval import derived  # noqa: E402
 from eval.run_eval import _missing_keywords, _src_hit, _squash  # noqa: E402
 from eval.vector_recall import _rank  # noqa: E402
 
@@ -61,7 +61,7 @@ async def main() -> None:
     ap.add_argument("--save", type=Path, help="write per-question results as JSON")
     args = ap.parse_args()
 
-    items = yaml.safe_load((Path(__file__).parent / "unnamed.yaml").read_text())
+    items = derived.load(Path(__file__).parent / "unnamed.yaml")
     rows: list[dict[str, Any]] = []
     for item in items:
         r = await _score(item, args.verbose)

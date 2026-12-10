@@ -42,6 +42,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 import agent  # noqa: E402
 from config import settings  # noqa: E402
+from eval import derived  # noqa: E402
 from eval.run_eval import _missing_keywords, _squash, _src_hit  # noqa: E402
 from eval.run_multistep import _matches  # noqa: E402
 
@@ -86,7 +87,7 @@ async def _run_gold(client: httpx.AsyncClient, model: str, verbose: bool) -> lis
     paras = {e["question"]: e["paraphrases"]
              for e in yaml.safe_load((here / "paraphrases.yaml").read_text())}
     rows: list[dict[str, Any]] = []
-    for item in yaml.safe_load((here / "questions.yaml").read_text()):
+    for item in derived.load(here / "questions.yaml"):
         wants = item.get("expect_source", "")
         kind = ("no_answer" if item.get("no_answer") else "follow_up" if item.get("history")
                 else "tool" if any(w.startswith("tool#") for w in
@@ -156,7 +157,8 @@ async def main() -> None:
             args.save.write_text(json.dumps(rows, indent=1))
             print(f"saved {len(rows)} rows to {args.save}")
         return
-    items = yaml.safe_load((Path(__file__).parent / "multistep.yaml").read_text())
+    items = [it for it in derived.load(Path(__file__).parent / "multistep.yaml")
+             if not derived.stale(it)]   # a verdict written for another entity proves nothing
     rows: list[dict[str, Any]] = []
     score: dict[str, list[bool]] = defaultdict(list)
     async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=300) as client:

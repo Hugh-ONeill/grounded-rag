@@ -17,13 +17,13 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from pipeline import answer_text  # noqa: E402
 from main import REFUSAL  # noqa: E402
 from retrieve import passes_threshold  # noqa: E402
 from router import route  # noqa: E402
+from eval import derived  # noqa: E402
 
 
 def _matches(answer: str, expect: list[list[str]]) -> list[list[str]]:
@@ -52,18 +52,27 @@ async def main() -> None:
     args = ap.parse_args()
 
     here = Path(__file__).parent
-    items = yaml.safe_load((here / "multistep.yaml").read_text())
+    items = derived.load(here / "multistep.yaml")   # the entities are computed from the data
     pfile = here / "multistep_paraphrases.yaml"
     # per original: [(paraphrase, its expect groups)]; see the header of that file for
     # which paraphrases carry their own expectation
     paras: dict[str, list[tuple[str, Any]]] = {}
-    for e in (yaml.safe_load(pfile.read_text()) if pfile.exists() else []):
+    for e in (derived.load(pfile) if pfile.exists() else []):
         paras[e["question"]] = [
             (p["question"], p["expect"]) if isinstance(p, dict) else (p, e.get("expect"))
             for p in e["paraphrases"]]
     score: dict[str, list[bool]] = defaultdict(list)
     para_score: dict[str, list[bool]] = defaultdict(list)
+    stale = 0
     for item in items:
+        # the data moved the entity this question is about, so its hand-written verdict
+        # words may no longer be the right answer: say so, and score nothing
+        why = derived.stale(item)
+        if why:
+            stale += 1
+            print(f"STALE [{item['category']}] {item['question']}\n       {why}; re-read the "
+                  f"verdict in multistep.yaml (and its paraphrases) and update verdict_for")
+            continue
         cases = [(item["question"], None), *paras.get(item["question"], [])]
         for i, (q, own) in enumerate(cases):
             expect = own or item["expect"]
@@ -92,6 +101,9 @@ async def main() -> None:
     allp = [x for v in para_score.values() for x in v]
     allo = [x for v in score.values() for x in v]
     print(f"| all | {sum(allo)}/{len(allo)} | {sum(allp)}/{len(allp)} |")
+    if stale:
+        print(f"\n{stale} question(s) not scored: the usage data no longer gives the entity "
+              f"their verdict was written for (listed above as STALE).")
 
 
 if __name__ == "__main__":

@@ -60,6 +60,7 @@ from llm import condense_question    # noqa: E402
 from pipeline import answer_text    # noqa: E402
 from names import resolve_names    # noqa: E402
 import verify    # noqa: E402
+from eval import derived    # noqa: E402
 
 
 # A match must end on a segment boundary. The substring rule exists so
@@ -173,7 +174,7 @@ async def main():
     qfile = Path(__file__).parent / "questions.yaml"
     if not qfile.exists():
         qfile = Path(__file__).parent / "questions.example.yaml"
-    questions = yaml.safe_load(qfile.read_text())
+    questions = derived.load(qfile)   # "=..." keywords are computed from the usage data
 
     pfile = Path(__file__).parent / "paraphrases.yaml"
     paraphrases = {}

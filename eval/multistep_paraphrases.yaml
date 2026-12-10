@@ -20,7 +20,7 @@
 # the direction of a comparison.
 
 - question: Is the most used Pokemon in Gen 9 OU weak to Water?
-  expect: [[Great Tusk], ['yes', weak, weakness, super effective, super effectively, 2x, vulnerable, extra damage]]
+  expect: [["=rank('gen9ou')"], ['yes', weak, weakness, super effective, super effectively, 2x, vulnerable, extra damage]]
   paraphrases:
   - Does the top meta Pokemon in Gen 9 OU have a weakness to Water?
   - Is the Water type effective against the most frequent Pokemon in Gen 9 OU?
@@ -29,14 +29,14 @@
 - question: Does Kingambit's most common teammate in Gen 9 OU outspeed Garchomp?
   paraphrases:
   - question: In Gen 9 OU, is Garchomp faster than the most frequent Kingambit partner?
-    expect: [[Great Tusk], ['yes', faster, higher]]
+    expect: [["=top('gen9ou', 'Kingambit', 'Teammates')"], ['yes', faster, higher]]
   - question: Is the top teammate for Kingambit in Gen 9 OU slower than Garchomp?
-    expect: [[Great Tusk], ['yes', slower, lower]]
+    expect: [["=top('gen9ou', 'Kingambit', 'Teammates')"], ['yes', slower, lower]]
   - question: Does Garchomp have a higher speed stat than Kingambit's most popular teammate in Gen 9 OU?
-    expect: [[Great Tusk], ['yes', faster, higher]]
+    expect: [["=top('gen9ou', 'Kingambit', 'Teammates')"], ['yes', faster, higher]]
 
 - question: Is Kingambit's top statistical counter in Gen 9 OU faster than Kingambit?
-  expect: [[Dondozo], ['no', slower, lower, does not, doesn't, is not, isn't, Kingambit is faster]]
+  expect: [["=counter('gen9ou', 'Kingambit')"], ['no', slower, lower, does not, doesn't, is not, isn't, Kingambit is faster]]
   paraphrases:
   - In Gen 9 OU, does the best statistical counter to Kingambit have a higher speed than Kingambit?
   - Does Kingambit's main statistical counter in Gen 9 OU possess more speed than Kingambit?
@@ -48,21 +48,21 @@
   - Between Great Tusk's two most common moves, which one hits Gholdengo for super effective damage?
 
 - question: Is Gholdengo's most common Tera type weak to Steel-type moves?
-  expect: [[Fairy], ['yes', weak, weakness, super effective, super effectively, 2x, vulnerable, extra damage]]
+  expect: [["=top('gen9ou', 'Gholdengo', 'Tera Types')"], ['yes', weak, weakness, super effective, super effectively, 2x, vulnerable, extra damage]]
   paraphrases:
   - Does Gholdengo's most frequent Tera type take extra damage from Steel-type moves?
   - Does the most popular Tera type for Gholdengo have a weakness to Steel-type?
   - Is Gholdengo vulnerable to Steel-type attacks when using its most common Tera type?
 
 - question: Is Dragapult's most common move super effective, neutral or resisted against Kingambit?
-  expect: [[U-turn], [neutral, neutrally, 1x, normal effectiveness, regular]]
+  expect: [["=top('gen9ou', 'Dragapult', 'Moves')"], [neutral, neutrally, 1x, normal effectiveness, regular]]
   paraphrases:
   - Does Kingambit take super effective, neutral, or resisted damage from Dragapult's most frequent move?
   - 'What is the effectiveness of Dragapult''s most used move against Kingambit: super effective, neutral, or resisted?'
   - Check if Kingambit resists, takes neutral damage from, or is super effective to Dragapult's most common move.
 
 - question: Does Garchomp's most common move hit Gholdengo super effectively?
-  expect: [[Earthquake], ['yes', weak, weakness, super effective, super effectively, 2x, vulnerable, extra damage]]
+  expect: [["=top('gen9ou', 'Garchomp', 'Moves')"], ['yes', weak, weakness, super effective, super effectively, 2x, vulnerable, extra damage]]
   paraphrases:
   - Is Garchomp's most frequent move super effective against Gholdengo?
   - Does Gholdengo take super effective damage from Garchomp's most used move?
@@ -75,22 +75,22 @@
   - What's the base Speed of the Pokemon that is the second most frequent pick in Gen 9 OU?
 
 - question: Is the third most used Pokemon in Gen 9 OU faster than the most used one?
-  expect: [[Kingambit], [Great Tusk], ['no', slower, lower, does not, doesn't, is not, isn't]]
+  expect: [["=rank('gen9ou', 3)"], ["=rank('gen9ou')"], ['no', slower, lower, does not, doesn't, is not, isn't]]
   paraphrases:
   - question: 'Compare the speed of the #1 most used Pokemon in Gen 9 OU to the third most used Pokemon.'
-    expect: [[Kingambit], [Great Tusk], [faster, slower, higher, lower, outspeeds]]
+    expect: [["=rank('gen9ou', 3)"], ["=rank('gen9ou')"], [faster, slower, higher, lower, outspeeds]]
   - Does the third most popular Pokemon in Gen 9 OU have a higher speed stat than the top used one?
   - Is the Pokemon ranked third in usage for Gen 9 OU outspeeding the most used Pokemon?
 
 - question: Does Iron Valiant's top statistical counter in Gen 9 OU resist Moonblast?
-  expect: [[Venusaur], ['yes', resists, resistant, not very effective, '0.5', half]]
+  expect: [["=counter('gen9ou', 'Iron Valiant')"], ['yes', resists, resistant, not very effective, '0.5', half]]
   paraphrases:
   - Is the best statistical counter to Iron Valiant in Gen 9 OU resistant to Moonblast?
   - Does the highest-stat counter for Iron Valiant in Gen 9 OU have a resistance to Moonblast?
   - In Gen 9 OU, is Moonblast resisted by Iron Valiant's premier statistical counter?
 
 - question: Is Make It Rain effective against Gholdengo's top statistical counter in Gen 9 OU?
-  expect: [[Iron Moth], [not very, resist, resists, resisted, '0.5', half]]
+  expect: [["=counter('gen9ou', 'Gholdengo')"], [not very, resist, resists, resisted, '0.5', half]]
   paraphrases:
   - Will Make It Rain be effective when facing Gholdengo's top statistical counter in Gen 9 OU?
 
