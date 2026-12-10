@@ -18,6 +18,11 @@ Measures, over a set of gold questions:
                            see gen_paraphrases.py) must land on the same expect_source, or
                            still be refused for no-answer originals — phrasing robustness,
                            scored separately so the canonical-phrasing rows stay comparable
+  - gold rank            : where the gold source sits in the final passage list, as MRR and
+                           as how often it is first, for questions answered by retrieval.
+                           Hit-rate@k is all-or-nothing and sits at 100%, so it cannot show
+                           a ranking change that stays inside the top k; this row can.
+                           Report only, not gating
 
 Run:  python -m eval.run_eval
 Then paste the printed table into the README's Evaluation section.
@@ -76,6 +81,29 @@ def _src_hit(item, passages) -> bool:
                     return True
                 start = i + 1
     return False
+
+
+def _gold_rank(item, passages) -> int | None:
+    """1-based position of the first passage matching the gold source, else None."""
+    for i, p in enumerate(passages, 1):
+        if _src_hit(item, [p]):
+            return i
+    return None
+
+
+def _retrieved(passages) -> bool:
+    """True when the passages are corpus chunks from hybrid retrieval. Tool and agent
+    results are built in code and carry no chunk id; a tool answer is one passage, so
+    its gold rank is 1 by construction and would only flatter the row."""
+    return bool(passages) and all("id" in p for p in passages)
+
+
+def _rank_summary(ranks: list[int | None]) -> str:
+    """MRR (a miss counts 0) and how often the gold source is the first passage."""
+    if not ranks:
+        return "n/a"
+    mrr = sum(1 / r for r in ranks if r) / len(ranks)
+    return f"MRR {mrr:.3f}, first {sum(r == 1 for r in ranks)}/{len(ranks)}"
 
 
 def _missing_keywords(answer: str, kws: list, norm=str.lower) -> list:
@@ -142,6 +170,8 @@ async def main():
     cite_ok = cite_total = 0
     anchor_ok = anchor_total = 0
     calc_ok = calc_total = 0
+    rank_canon: list[int | None] = []
+    rank_para: list[int | None] = []
 
     for item in questions:
         q = item["question"]
@@ -160,6 +190,8 @@ async def main():
                       or "don't know" in (await _full_answer(p, pp))[0].lower())
             else:
                 ok = _src_hit(item, pp)
+                if _retrieved(pp):
+                    rank_para.append(_gold_rank(item, pp))
                 # A calculator paraphrase must also compute what its original computes.
                 # The source check alone passed "Heatran's Earthquake does 82-123 to
                 # Garchomp" for "Can Garchomp one-shot Heatran with Earthquake?".
@@ -199,6 +231,8 @@ async def main():
         else:
             answerable += 1
             hits += hit
+            if _retrieved(passages):
+                rank_canon.append(_gold_rank(item, passages))
         # faithfulness proxy (only if keywords given)
         kws = item.get("expect_keywords") or []
         if kws:
@@ -257,6 +291,8 @@ async def main():
           f"{refuse_gate} gate, {refuse_ok - refuse_gate} generator) |")
     print(f"| Ungrounded entity mentions | {leaks} (over {faith_total} generated answers) |")
     print(f"| Anchor support (cited sentences) | {pct(anchor_ok, anchor_total)} ({anchor_ok}/{anchor_total}) |")
+    print(f"| Gold rank in the final passages, retrieval-routed (report only) | "
+          f"questions: {_rank_summary(rank_canon)}; paraphrases: {_rank_summary(rank_para)} |")
     print(f"| Calculator paraphrases computing their original's calculation (report only) | {pct(calc_ok, calc_total)} ({calc_ok}/{calc_total}) |")
 
     if (hits < answerable or fu_hits < fu_total or refuse_ok < refuse_total

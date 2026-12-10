@@ -30,7 +30,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 from retrieve import POOL, retrieve  # noqa: E402
 from router import _MONOTYPE, _TYPE_TEAM  # noqa: E402
-from eval.run_eval import _src_hit  # noqa: E402
+from eval.run_eval import _gold_rank as _rank  # noqa: E402
 
 TOP_K = 8
 
@@ -44,14 +44,6 @@ def _in_scope(item: dict[str, Any]) -> bool:
     return (not item.get("no_answer") and not item.get("history")
             and bool(item.get("expect_source"))
             and not any(w.startswith("tool#") for w in _wants(item)))
-
-
-def _rank(item: dict[str, Any], passages: list[dict[str, Any]]) -> int | None:
-    """1-based rank of the first passage matching the gold source, else None."""
-    for i, p in enumerate(passages, 1):
-        if _src_hit(item, [p]):
-            return i
-    return None
 
 
 def _corpus_of(item: dict[str, Any]) -> str:

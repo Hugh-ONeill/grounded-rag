@@ -45,6 +45,8 @@ async def _score(item: dict[str, Any], verbose: bool) -> dict[str, Any]:
         if verbose:
             print(f"    {answer.strip()[:300]!r}")
     return {"question": item["question"], "resolved": q, "category": item["category"], "hit": hit, "gated": gated,
+            # where the gold source sits in the final passages (None: refused or absent)
+            "rank": _rank(item, passages) if gated else None,
             "vec_rank": vec, "answer_ok": answer_ok,
             "top3": [p["source"] for p in passages[:3]]}
 
@@ -73,10 +75,12 @@ async def main() -> None:
     by: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
         by[r["category"]].append(r)
-    print("\n| Category | Retrieval hit | Vector top 8 | Vector in pool | Answer |")
-    print("|---|---|---|---|---|")
+    print("\n| Category | Retrieval hit | Gold first | Final MRR | Vector top 8 | Vector in pool | Answer |")
+    print("|---|---|---|---|---|---|---|")
     for cat, rs in [*by.items(), ("all", rows)]:
         print(f"| {cat} | {_pct([r['hit'] for r in rs])} "
+              f"| {_pct([r['rank'] == 1 for r in rs])} "
+              f"| {sum(1 / r['rank'] for r in rs if r['rank']) / len(rs):.3f} "
               f"| {_pct([bool(r['vec_rank'] and r['vec_rank'] <= 8) for r in rs])} "
               f"| {_pct([r['vec_rank'] is not None for r in rs])} "
               f"| {_pct([r['answer_ok'] for r in rs if r['answer_ok'] is not None])} |")
