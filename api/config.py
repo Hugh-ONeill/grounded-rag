@@ -87,10 +87,14 @@ class Settings(BaseSettings):
     # answerable band (0.593 to 1.0) and no threshold separates them. Those 14 were all
     # refused by the generator's grounding prompt. Keep this as a cheap pre-filter.
     min_rerank_score: float = 0.08
-    # Added to a passage's rerank score when its title contains one of the
-    # question's rare (IDF-selected) terms: entity-titled docs must outrank
-    # generic definitional prose about the question's other nouns.
-    title_anchor_boost: float = 0.35
+    # Added to a passage's rerank LOGIT when its title contains one of the question's
+    # rare (IDF-selected) lexemes: entity-titled docs must outrank generic definitional
+    # prose about the question's other nouns. In logits since 2026-12-09 (it was 0.35 on
+    # the 0-1 score, which near 1.0 put every titled passage above every other one).
+    title_anchor_logits: float = 4.0
+    # Of the top_k passages, this many are kept for the cross-encoder's own best picks
+    # that the title bonus pushed out (see retrieve._pick, which has the measurements).
+    rerank_reserved_slots: int = 2
 
     # Multi-step questions (two-hop, whole-dex counts) go to the tool-calling agent
     # (agent.py) instead of the single routing pass. Shape is decided by router.needs_agent

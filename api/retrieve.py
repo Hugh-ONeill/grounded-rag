@@ -272,20 +272,46 @@ async def retrieve_hybrid(question: str, k: int | None = None, corpus: str | Non
     # § Mechanics" outranks Kingambit's own stats for "what priority move does
     # kingambit carry"), so passages whose title carries one of the question's
     # rare terms get a bonus it cannot see
+    anchored_order = reranked
     if rare:
+        titled = await asyncio.to_thread(_title_anchored, [p["id"] for p in reranked], rare)
         # ordering prior only: the boost must NOT touch rerank_score, which the
         # refusal gate reads ("Point Card" must not open the gate for a question
         # about boiling points)
-        def anchored(p):
-            title = (p.get("title") or p.get("source") or "").lower()
-            bonus = settings.title_anchor_boost if any(t in title for t in rare) else 0.0
-            return _order_key(p) + bonus
-        reranked.sort(key=anchored, reverse=True)
-    # diversity: entities now own many documents (pokedex, learnset, usage stats,
-    # several Bulbapedia sections), and top-k stuffed with one page's chunks
-    # starves the answer of its other sources. Cap chunks per page, backfill if short.
-    picked, overflow, per_page = [], [], {}
-    for p in reranked:
+        anchored_order = sorted(
+            reranked, reverse=True,
+            key=lambda p: _order_key(p) + (settings.title_anchor_logits if p["id"] in titled else 0.0))
+    return _pick(anchored_order, reranked, k, settings.rerank_reserved_slots)
+
+
+def _title_anchored(ids: list[int], rare: list[str]) -> set[int]:
+    """The ids among `ids` whose TITLE contains one of the question's rare lexemes.
+
+    Asked of the stored tsvector, where title lexemes carry weight A, so the title is
+    stemmed the same way the question was. The test used to be "is the lexeme a
+    substring of the lowercased title", which the stemmer defeats in both directions:
+    Berry is "berri", Priority "prioriti", Fairy "fairi", Raging "rage", so those titles
+    never matched, while "run" matched Pecharunt, "garchomp" Garchompite and "lu" Luxio.
+    The two tests disagreed on some candidate for 55 of 225 eval questions (2026-12-09)."""
+    if not ids or not rare:
+        return set()
+    tsq = " | ".join("'" + t.replace("'", "''") + "':A" for t in rare)
+    with pooled() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT id FROM chunks WHERE id = ANY(%s) AND {_TSV} @@ %s::tsquery",
+                    (ids, tsq))
+        return {row[0] for row in cur.fetchall()}
+
+
+def _capped(order: list[dict], k: int) -> list[dict]:
+    """The first k passages of `order`, at most two per page, backfilled if short.
+
+    Diversity: entities own many documents (pokedex, learnset, usage stats, several
+    Bulbapedia sections), and a top-k stuffed with one page's chunks starves the answer
+    of its other sources."""
+    picked: list[dict] = []
+    overflow: list[dict] = []
+    per_page: dict[str, int] = {}
+    for p in order:
         page = (p.get("source") or "").split(" §")[0].split(" — ")[0]
         if per_page.get(page, 0) < 2:
             per_page[page] = per_page.get(page, 0) + 1
@@ -295,6 +321,35 @@ async def retrieve_hybrid(question: str, k: int | None = None, corpus: str | Non
         if len(picked) == k:
             break
     return (picked + overflow)[:k]
+
+
+def _pick(anchored: list[dict], plain: list[dict], k: int, reserved: int) -> list[dict]:
+    """The final k passages: k - reserved by the anchored order, then `reserved` slots
+    for the cross-encoder's own best passages that the anchored order left out.
+
+    The title bonus is right when the question asks about the entity it names and wrong
+    when it describes something else by naming others: "Which Pokemon commands an army
+    of Pawniard and Bisharp?" filled all eight slots with Pawniard and Bisharp pages
+    while the cross-encoder alone ranked Kingambit's Biology section 4th. The reserved
+    slots keep the cross-encoder's top picks in the list either way. They go last, so
+    the gate (which reads the first three) sees the same passages as before.
+
+    Chosen on the gold, paraphrase, unnamed and blind-dev questions and checked on the
+    blind holdout (2026-12-09, 528 retrieval-routed questions): against the old rule
+    (+0.35 in probability space, substring test, no reserved slots) this one (+4 logits,
+    lexeme test, 2 reserved) finds the gold document for 149 of 150 blind-dev questions
+    instead of 146 and for the Pawniard question, loses no gold or paraphrase hit, and
+    moves final-list MRR from 0.911 / 0.861 / 0.775 / 0.892 to 0.914 / 0.863 / 0.788 /
+    0.910; holdout 151 of 153 either way, MRR 0.887 to 0.893."""
+    main = _capped(anchored, k - reserved)
+    if reserved <= 0:
+        return main
+    have = {p["id"] for p in main}
+    extra = [p for p in _capped(plain, k) if p["id"] not in have][:reserved]
+    if len(extra) < reserved:   # the anchored order already holds the reranker's best
+        have |= {p["id"] for p in extra}
+        extra += [p for p in anchored if p["id"] not in have][:reserved - len(extra)]
+    return main + extra
 
 
 _rerankers: dict[tuple[str, str], Any] = {}
@@ -323,42 +378,53 @@ def _get_reranker(model: str, dtype: str) -> Any:
 
 def _score(model: str, template: str, dtype: str, question: str,
            passages: list[dict]) -> list[float]:
-    """Sigmoid relevance (0-1) of each passage to the question under one cross-encoder."""
+    """Raw relevance logit of each passage to the question under one cross-encoder."""
     import torch
     fmt_q, fmt_d = _RERANK_TEMPLATES[template]
     logits = _get_reranker(model, dtype).predict(
         [(fmt_q(question), fmt_d(p["content"])) for p in passages],
-        # raw logits; sigmoid below for a stable 0-1 scale. Explicit Identity, not
+        # raw logits; rerank() takes the sigmoid for a stable 0-1 scale. Explicit Identity, not
         # None: None means "the model's own default", which is Identity for MiniLM
         # but Sigmoid for Qwen3-Reranker, and a second sigmoid squashed its scores
         # into 0.5-0.73.
         activation_fn=torch.nn.Identity(),
         show_progress_bar=False,  # otherwise on whenever a library sets logging to INFO
     )
-    return [1 / (1 + math.exp(-float(s))) for s in logits]
+    return [float(s) for s in logits]
+
+
+def _sigmoid(x: float) -> float:
+    return 1 / (1 + math.exp(-x))
 
 
 def rerank(question: str, passages: list[dict]) -> list[dict]:
     """Rescore (question, passage) pairs with the cross-encoder and reorder.
-    Attaches rerank_score (0-1, the refusal gate's signal) to each passage. With
-    rerank_order_model set, a second cross-encoder's score (order_score) decides the
-    order instead, while rerank_score still comes from rerank_model."""
+    Attaches rerank_score (0-1, the refusal gate's signal) and rerank_logit (the same
+    score before the sigmoid, which orders the passages) to each one. With
+    rerank_order_model set, a second cross-encoder's logit (order_logit, with
+    order_score as its 0-1 form) decides the order instead, while rerank_score still
+    comes from rerank_model."""
     if not passages:
         return passages
     gate = _score(settings.rerank_model, settings.rerank_template, settings.rerank_dtype,
                   question, passages)
     for p, s in zip(passages, gate):
-        p["rerank_score"] = s
+        p["rerank_logit"] = s
+        p["rerank_score"] = _sigmoid(s)
     if settings.rerank_order_model:
         order = _score(settings.rerank_order_model, settings.rerank_order_template,
                        settings.rerank_order_dtype, question, passages)
         for p, s in zip(passages, order):
-            p["order_score"] = s
+            p["order_logit"] = s
+            p["order_score"] = _sigmoid(s)
     return sorted(passages, key=_order_key, reverse=True)
 
 
 def _order_key(p: dict) -> float:
-    return p.get("order_score", p.get("rerank_score", 0.0))
+    """The logit, not the probability: above about 0.99 the sigmoid flattens, so a bonus
+    added there outranks everything, and one added to the logit is the same margin at
+    any confidence."""
+    return p.get("order_logit", p.get("rerank_logit", -math.inf))
 
 
 def passes_threshold(passages: list[dict]) -> bool:
