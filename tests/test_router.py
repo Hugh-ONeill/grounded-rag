@@ -112,6 +112,21 @@ def test_retrieval_question_is_not_hijacked(item: dict[str, Any], question: str)
         f"a tool answered without {item.get('expect_source')}: {sources[:4]}"
 
 
+# ---- Usage-stats scoping: only for a question about a Pokemon or a format ----
+
+@pytest.mark.parametrize(("question", "scoped"), [
+    ("Which item does Dragapult run most often?", True),             # names a Pokemon
+    ("Which Pokemon appears on almost every Gen 2 OU team?", True),   # names a format
+    # ordinary English, no Pokemon, no format: the item's own pages must be searched
+    ("What usually happens to a Pokemon holding a Choice Scarf?", False),
+    ("What does Leftovers often get compared to?", False),
+])
+def test_usage_scoping_needs_a_pokemon_or_a_format(question: str, scoped: bool) -> None:
+    passages = _route(question)
+    assert [p["source"] for p in passages] == [STUB_SOURCE]
+    assert (passages[0]["corpus"] == "crystal_battle") is scoped
+
+
 # ---- Multi-step shape rules (router.needs_agent) ----
 
 def test_multistep_originals_are_detected() -> None:

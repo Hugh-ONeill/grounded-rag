@@ -74,6 +74,13 @@ _ANALYZE = re.compile(
     r"how good is|wrong with|weakness(?:es)? (?:of|in)|problems? with)\b", re.I)
 
 
+# a competitive format or the ladder is being talked about (see the usage-stats scoping
+# branch at the end of route())
+_FORMAT_WORD = re.compile(
+    r"\bgen(?:eration)? ?\d\b|\bou\b|\bubers\b|\bmonotype\b|\bladder\b|\busage\b"
+    r"|\bteams?\b|\bmeta(?:game)?\b|\bcompetitive(?:ly)?\b", re.I)
+
+
 def _archetype_of(question: str) -> str:
     """Detect the requested team archetype, defaulting to balance."""
     q = question.lower()
@@ -562,9 +569,20 @@ async def route(question: str, corpus: str | None = None) -> list[dict]:
     # "what counters/checks X" is a competitive-usage question: scope it to the
     # usage-stats corpus (the Counter move and X's own biology pages otherwise
     # crowd out the checks-and-counters data), falling through when it has nothing
+    #
+    # Only when the question names a Pokemon or a format. The words below are ordinary
+    # English ("usually", "often", "checks"), and the scoped pool replaces the whole
+    # pool: "What usually happens to a Pokemon holding a Choice Scarf?" names neither,
+    # and once the usage docs spelled items out ("Choice Scarf (60%)" for Ditto, where
+    # they used to say "choicescarf") the scoped pool cleared the gate with eight usage
+    # docs of Scarf holders and the item's own pages were never searched. Measured
+    # 2026-12-09 on the 102 eval questions that reach this branch: with the condition
+    # the gold document is found for 17 of 17 gold questions instead of 16, and nothing
+    # else moves (paraphrases 34/34, unnamed 10/10, blind 21/22 and 19/19 either way).
     if re.search(r"\bcounters?\b|\bchecks?\b|most used|most common(?:ly)?|usually|\busage\b"
                  r"|almost every|nearly (?:all|every)|good answers to|deal with|\bbeats?\b"
-                 r"|frequent(?:ly)?|\boften\b|relies on", question, re.I) and corpus is None:
+                 r"|frequent(?:ly)?|\boften\b|relies on", question, re.I) and corpus is None \
+            and (mons or _FORMAT_WORD.search(question)):
         scoped = await retrieve_hybrid(question, corpus="crystal_battle", allow_monotype=mono_intent)
         if scoped and passes_threshold(scoped):
             return scoped
