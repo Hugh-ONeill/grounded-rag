@@ -26,7 +26,9 @@ Measures, over a set of gold questions:
   - miscopied names      : names in a cited sentence that are a letter or two off a name
                            in the passages it cites and occur nowhere in the corpus
                            ("Ursuna-B" for "Ursaluna-B"). The anchor check only looks up
-                           known names, so a miscopy passes it. Report only
+                           known names, so a miscopy passes it. Gating at zero. A slip
+                           the narrator is known to make on one question can be accepted
+                           there by name (`accept_miscopied`), and is reported apart
   - judge support        : the same cited sentences put to verify.judge, the narrator's
                            own model asked whether the cited passages support the
                            sentence. It sees what the anchor check cannot: a relation
@@ -186,7 +188,7 @@ async def main():
     cite_ok = cite_total = 0
     anchor_ok = anchor_total = 0
     judge_ok = judge_total = 0
-    miscopied = 0
+    miscopied = miscopied_known = 0
     calc_ok = calc_total = 0
     rank_canon: list[int | None] = []
     rank_para: list[int | None] = []
@@ -283,9 +285,11 @@ async def main():
                 else:
                     anchor_ok += 1
                 for written, meant in row.get("misspelled") or []:
-                    miscopied += 1
-                    print(f"  miscopied name in the answer to {item['question']!r}: "
-                          f"{written!r} where the passage has {meant!r}")
+                    known = written in (item.get("accept_miscopied") or [])
+                    miscopied_known += known
+                    miscopied += not known
+                    print(f"  miscopied name{' (known, accepted)' if known else ''} in the answer to "
+                          f"{item['question']!r}: {written!r} where the passage has {meant!r}")
                 if row["supported"] is not None:
                     judge_total += 1
                     if row["supported"]:
@@ -329,7 +333,8 @@ async def main():
           f"{refuse_gate} gate, {refuse_ok - refuse_gate} generator) |")
     print(f"| Ungrounded entity mentions | {leaks} (over {faith_total} generated answers) |")
     print(f"| Anchor support (cited sentences) | {pct(anchor_ok, anchor_total)} ({anchor_ok}/{anchor_total}) |")
-    print(f"| Miscopied names in cited sentences (report only) | {miscopied} |")
+    print(f"| Miscopied names in cited sentences | {miscopied}"
+          + (f" ({miscopied_known} known and accepted)" if miscopied_known else "") + " |")
     print(f"| Judge support (cited sentences, report only) | {pct(judge_ok, judge_total)} ({judge_ok}/{judge_total}) |")
     print(f"| Gold rank in the final passages, retrieval-routed (report only) | "
           f"questions: {_rank_summary(rank_canon)}; paraphrases: {_rank_summary(rank_para)} |")
@@ -339,7 +344,7 @@ async def main():
 
     if (hits < answerable or fu_hits < fu_total or refuse_ok < refuse_total
             or leaks or para_hits < para_total or faith < faith_total
-            or cite_ok < cite_total or anchor_ok < anchor_total):
+            or cite_ok < cite_total or anchor_ok < anchor_total or miscopied):
         sys.exit(1)
 
 
