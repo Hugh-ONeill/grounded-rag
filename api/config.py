@@ -105,6 +105,11 @@ class Settings(BaseSettings):
     # its arguments (agent.fill), instead of the regex parse that guesses the attacker by
     # distance to the move name. Off, the regex parse runs (as in the routing tests).
     llm_tool_args: bool = True
+    # How the model hands over those arguments. False: a native tool call, and only if
+    # that yields nothing a JSON object decoded under the tool's own schema (Ollama's
+    # `format`). True: the schema path only. Same answers either way; the schema path
+    # never fails to fill but takes 1.5 s against 0.6 s (see agent.fill).
+    fill_schema: bool = False
     multistep_classifier: bool = True
 
     # HNSW search breadth for the vector leg (pgvector hnsw.ef_search; raised to the

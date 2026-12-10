@@ -164,7 +164,12 @@ def _passage(res: dict[str, Any]) -> dict[str, Any] | None:
             "similarity": 1.0, "kw_rank": 0.0, "rerank_score": 1.0, "via": "agent"}
 
 
-_FILL = ("Call the tool {tool} once, with arguments taken from the user's question. Always "
+_FILL = ("Call the tool {tool} once, with arguments taken from the user's question. {rules}")
+# the same rules, for the schema-constrained path (settings.fill_schema): the model
+# writes the arguments as a JSON object instead of a tool call
+_FILL_JSON = ("Give the arguments for the calculator {tool} as one JSON object, taken from "
+              "the user's question. {rules}\n\nThe arguments:\n{arguments}")
+_FILL_RULES = ("Always "
          "give attacker, move and defender. The attacker is the Pokemon that USES the move; "
          "the defender is the one being hit, whichever is named first (\"Can X one-shot Y "
          "with M\": X attacks; \"Is Y OHKO'd by X's M\", \"can Y survive M from X\": X "
@@ -207,36 +212,122 @@ def _ground(args: dict[str, Any], question: str) -> None:
             args[f"{side}_evs"] = evs
 
 
+_STAT_KEYS = ("hp", "attack", "defense", "special_attack", "special_defense", "speed")
+
+
+def _strict(schema: dict[str, Any]) -> dict[str, Any]:
+    """A tool's input schema tightened for constrained decoding. Stat maps (any key, an
+    integer value) become objects with the six stat names and nothing else, so a key with
+    a space or an unknown stat cannot be written; titles and defaults are dropped."""
+    props: dict[str, Any] = {}
+    for name, spec in schema["properties"].items():
+        if spec.get("type") == "object" and "additionalProperties" in spec:
+            props[name] = {"type": "object", "additionalProperties": False,
+                           "properties": {k: {"type": "integer"} for k in _STAT_KEYS}}
+        else:
+            props[name] = {k: v for k, v in spec.items() if k in ("type", "enum")}
+    return {"type": "object", "properties": props, "additionalProperties": False,
+            "required": list(schema.get("required", []))}
+
+
+def _argument_lines(schema: dict[str, Any]) -> str:
+    """The tool's arguments as text for the prompt: `format` constrains what the model
+    can write but does not show it the schema."""
+    return "\n".join(f"- {name} ({spec.get('type', 'value')}): {spec.get('description', '')}"
+                     for name, spec in schema["properties"].items())
+
+
+def _unset_defaults(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
+    """Constrained output tends to spell out every optional argument ("attacker_item":
+    "", "attacker_evs": {"hp": 0, ...}). Drop the ones left at their default, so the
+    call reads, logs and cites like the tool call it replaces."""
+    out: dict[str, Any] = {}
+    for name, value in args.items():
+        spec = schema["properties"].get(name, {})
+        if isinstance(value, dict):
+            value = {k: v for k, v in value.items() if v}
+        if name in schema.get("required", []):
+            out[name] = value
+        elif "default" in spec:
+            if value != spec["default"]:
+                out[name] = value
+        elif value not in ("", {}, None):
+            out[name] = value
+    return out
+
+
 async def fill(tool: str, question: str) -> list[dict[str, Any]]:
     """One calculator call whose arguments the model reads from the question. The router
     has already decided WHICH tool applies; this replaces its word-distance guesses about
     who attacks whom, which got 13 of 48 reworded damage questions backwards while the
     eval's source check passed them. Returns the result as passages, or [] to fall back
-    to the regex parse. A call the tool rejects is shown to the model once to correct."""
+    to the regex parse. A call the tool rejects is shown to the model once to correct.
+
+    Two ways to get the arguments out of the model. A native tool call is tried first.
+    When that yields nothing (Gemma emits a malformed call now and then, which Ollama
+    answers with HTTP 500), the model is asked again for a JSON object decoded under the
+    tool's own schema (Ollama's `format`), which cannot be malformed, miss a required
+    argument or carry a stat key that does not exist. Measured 2026-12-09 on the 16 gold
+    calculator questions and their 48 paraphrases: both compute the same thing (47 of 48
+    paraphrases match their original either way), the tool call fills 63 of 64 at a
+    median 0.6 s, the schema path 64 of 64 at 1.5 s, because constrained output spells
+    out every optional argument. So the schema path is the fallback, not the default;
+    settings.fill_schema makes it the only path."""
     spec = [t for t in await tool_specs() if t["function"]["name"] == tool]
-    messages: list[dict[str, Any]] = [{"role": "system", "content": _FILL.format(tool=tool)},
+    if not spec:
+        return []
+    for use_schema in ([True] if settings.fill_schema else [False, True]):
+        passages = await _fill(tool, spec, question, use_schema)
+        if passages:
+            return passages
+    return []
+
+
+async def _fill(tool: str, spec: list[dict[str, Any]], question: str,
+                use_schema: bool) -> list[dict[str, Any]]:
+    """One attempt at fill() by one of its two paths; [] when it produced no result."""
+    schema: dict[str, Any] = spec[0]["function"]["parameters"]
+    system = (_FILL_JSON.format(tool=tool, rules=_FILL_RULES, arguments=_argument_lines(schema))
+              if use_schema else _FILL.format(tool=tool, rules=_FILL_RULES))
+    messages: list[dict[str, Any]] = [{"role": "system", "content": system},
                                       {"role": "user", "content": question}]
+    how: dict[str, Any] = {"format": _strict(schema)} if use_schema else {"tools": spec}
     try:
         async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=60) as client:
             for _ in range(2):
                 r = await client.post("/api/chat", json={
-                    "model": settings.llm_model, "tools": spec, "stream": False,
+                    "model": settings.llm_model, **how, "stream": False,
                     "think": False, "options": options(),
                     "messages": messages})
                 r.raise_for_status()
                 msg = r.json()["message"]
-                calls = msg.get("tool_calls") or []
-                if not calls or calls[0]["function"]["name"] != tool:
-                    return []
-                args = dict(calls[0]["function"].get("arguments") or {})
+                if use_schema:
+                    try:
+                        args = json.loads(msg.get("content") or "")
+                    except ValueError:
+                        return []
+                    if not isinstance(args, dict):
+                        return []
+                    args = _unset_defaults(args, schema)
+                else:
+                    calls = msg.get("tool_calls") or []
+                    if not calls or calls[0]["function"]["name"] != tool:
+                        return []
+                    args = dict(calls[0]["function"].get("arguments") or {})
                 _ground(args, question)
                 text, err = await call_tool(tool, args)
-                log.info("fill %s", json.dumps({"question": question, "tool": tool,
-                                                "args": args, "error": err}))
+                log.info("fill %s", json.dumps({"question": question, "tool": tool, "args": args,
+                                                "error": err, "path": "schema" if use_schema else "tool call"}))
                 if not err:
                     p = _passage({"tool": tool, "args": args, "text": text})
                     return [p] if p else []
-                messages += [msg, {"role": "tool", "tool_name": tool, "content": text}]
+                if use_schema:
+                    messages += [{"role": "assistant", "content": msg.get("content") or ""},
+                                 {"role": "user", "content":
+                                  f"The calculator rejected those arguments: {text} "
+                                  f"Give the corrected JSON object."}]
+                else:
+                    messages += [msg, {"role": "tool", "tool_name": tool, "content": text}]
     except Exception:
         return []
     return []

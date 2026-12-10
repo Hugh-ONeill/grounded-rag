@@ -159,3 +159,30 @@ def test_ground_drops_unasked_modifiers_and_applies_the_nature_convention() -> N
     args = {"attacker_standard_set": True, "defender_standard_set": True}
     agent._ground(args, "Does standard Kingambit's Sucker Punch OHKO standard Dragapult?")
     assert args == {"attacker_standard_set": True, "defender_standard_set": True}
+
+
+def test_fill_schema_helpers_tighten_stat_maps_and_drop_defaults() -> None:
+    import agent
+    schema = {"required": ["attacker"], "properties": {
+        "attacker": {"type": "string", "title": "Attacker", "description": "Attacking Pokemon"},
+        "attacker_item": {"type": "string", "default": ""},
+        "attacker_evs": {"type": "object", "additionalProperties": {"type": "integer"}, "default": {}},
+        "attacker_burned": {"type": "boolean", "default": False},
+        "weather": {"type": "string", "enum": ["none", "sun"], "default": "none"}}}
+    strict = agent._strict(schema)
+    assert strict["required"] == ["attacker"] and strict["additionalProperties"] is False
+    assert strict["properties"]["attacker"] == {"type": "string"}
+    # a stat map can only carry the six stat names: no key with a space, no unknown stat
+    evs = strict["properties"]["attacker_evs"]
+    assert evs["additionalProperties"] is False and set(evs["properties"]) == set(agent._STAT_KEYS)
+    assert strict["properties"]["weather"] == {"type": "string", "enum": ["none", "sun"]}
+    # constrained output spells every optional argument out; the defaults are dropped again
+    spelled = {"attacker": "Garchomp", "attacker_item": "", "attacker_evs": {"hp": 0, "attack": 252},
+               "attacker_burned": False, "weather": "none"}
+    assert agent._unset_defaults(spelled, schema) == {"attacker": "Garchomp",
+                                                      "attacker_evs": {"attack": 252}}
+    kept = {"attacker": "Garchomp", "attacker_item": "Choice Band", "attacker_evs": {"hp": 0},
+            "attacker_burned": True, "weather": "sun"}
+    assert agent._unset_defaults(kept, schema) == {"attacker": "Garchomp", "attacker_item": "Choice Band",
+                                                   "attacker_burned": True, "weather": "sun"}
+    assert agent._argument_lines(schema).splitlines()[0] == "- attacker (string): Attacking Pokemon"
