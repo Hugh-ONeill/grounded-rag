@@ -12,6 +12,7 @@ import httpx
 
 import tools
 from config import settings
+from llm import options
 from names import resolve_names
 from retrieve import retrieve_hybrid, passes_threshold
 
@@ -351,7 +352,7 @@ async def is_multi_step(question: str) -> bool:
                 "model": settings.llm_model, "system": _CLASSIFY,
                 "prompt": f"Question: {question}", "stream": False, "format": "json",
                 "think": False, "keep_alive": "10m",
-                "options": {"temperature": 0, "seed": 0, "num_predict": 20}})
+                "options": options(num_predict=20)})
             r.raise_for_status()
             return bool(json.loads(r.json()["response"]).get("multi_step"))
     except Exception:

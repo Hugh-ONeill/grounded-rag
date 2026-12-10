@@ -26,7 +26,14 @@ in your first sentence; each passage states its format."""
 # Greedy decoding with a fixed seed. Grounded answers should not vary between runs,
 # and the eval's faithfulness row otherwise wobbles with sampling noise, which hides
 # real regressions when comparing retrieval changes.
-_OPTIONS: dict[str, int] = {"temperature": 0, "seed": 0}
+_OPTIONS: dict[str, int] = {"temperature": 0, "seed": 0, "num_ctx": settings.llm_num_ctx}
+
+
+def options(**extra: int) -> dict[str, int]:
+    """Ollama options for an LLM call anywhere in the app: the shared decoding settings
+    and context window, plus any the caller adds (num_predict). One source, so no call
+    can ask for a different window and make Ollama reload the model."""
+    return {**_OPTIONS, **extra}
 
 
 CONDENSE_SYSTEM = """You rewrite follow-up questions to be self-contained. Given a conversation

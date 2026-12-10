@@ -18,6 +18,7 @@ import httpx
 
 import mcp_server
 from config import settings
+from llm import options
 
 log = logging.getLogger("poke-expert")
 
@@ -86,7 +87,7 @@ async def run(client: httpx.AsyncClient, model: str, question: str,
     for _ in range(MAX_STEPS):
         r = await client.post("/api/chat", json={
             "model": model, "messages": messages, "tools": tools, "stream": False,
-            "think": False, "options": {"temperature": 0, "seed": 0}})
+            "think": False, "options": options()})
         if r.status_code == 500:
             # Ollama could not parse the model's tool call (Gemma sometimes emits a
             # malformed one). Count it and let the model try again, since the identical
@@ -220,7 +221,7 @@ async def fill(tool: str, question: str) -> list[dict[str, Any]]:
             for _ in range(2):
                 r = await client.post("/api/chat", json={
                     "model": settings.llm_model, "tools": spec, "stream": False,
-                    "think": False, "options": {"temperature": 0, "seed": 0},
+                    "think": False, "options": options(),
                     "messages": messages})
                 r.raise_for_status()
                 msg = r.json()["message"]

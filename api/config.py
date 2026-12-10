@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     embed_doc_prefix: str = "search_document: "
     embed_query_prefix: str = "search_query: "
     llm_model: str = "gemma4:26b-a4b-it-q4_K_M"
+    # Context window sent with every LLM call (Ollama's num_ctx). Unset, Ollama picks
+    # 4k, 32k or 256k from the machine's VRAM, so the same code silently truncates its
+    # prompt on a smaller card: the gatherer's 19 tool schemas alone are about 4,500
+    # tokens, more than the 4k tier holds before the question arrives. 32768 is what the
+    # eval machine was already getting. Every call sends the same value on purpose:
+    # Ollama reloads the model when a request asks for a different window.
+    llm_num_ctx: int = 32768
 
     database_url: str = "postgresql://rag:rag@localhost:5432/rag"
 
