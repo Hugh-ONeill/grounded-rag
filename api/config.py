@@ -126,6 +126,11 @@ class Settings(BaseSettings):
     # held back: the event arrives after the last token, about 0.2 s per cited sentence.
     post_answer_check: bool = True
 
+    # Where /ask and /retrieve record each question they are sent, with its route, the
+    # gate's verdict and whether the answer refused (asklog.py). One JSON line each;
+    # local only. "" turns it off.
+    ask_log: str = "~/.local/state/grounded-rag/ask.jsonl"
+
     # HNSW search breadth for the vector leg (pgvector hnsw.ef_search; raised to the
     # LIMIT when that is larger). 1000 is pgvector's maximum and the smallest value
     # whose top 8 matched exact search on every eval question; see the comment in

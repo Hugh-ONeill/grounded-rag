@@ -320,6 +320,10 @@ async def _fill(tool: str, spec: list[dict[str, Any]], question: str,
                                                 "error": err, "path": "schema" if use_schema else "tool call"}))
                 if not err:
                     p = _passage({"tool": tool, "args": args, "text": text})
+                    if p:
+                        # one tool the router chose, with arguments the model read: not
+                        # the gathering loop, though it shares the passage shape
+                        p["filled"] = True
                     return [p] if p else []
                 if use_schema:
                     messages += [{"role": "assistant", "content": msg.get("content") or ""},
