@@ -19,10 +19,10 @@ from corpora import load_corpus
 from corpora.base import SECTION_BREAK
 
 
-def chunk_text(text: str, size: int, overlap: int):
+def chunk_text(text: str, size: int, overlap: int) -> list[str]:
     """Character window + overlap, applied independently to each SECTION_BREAK section.
     A document with no breaks chunks exactly as before."""
-    out = []
+    out: list[str] = []
     for section in text.split(SECTION_BREAK):
         section = section.strip()
         if not section:
@@ -33,6 +33,13 @@ def chunk_text(text: str, size: int, overlap: int):
         start = 0
         while start < len(section):
             out.append(section[start:start + size])
+            # This window reached the end of the section, so stop. Stepping on would
+            # start the next window inside this one and emit its last `overlap`
+            # characters or fewer again as a chunk of their own: 508 of 25,322 chunks
+            # were such tails ("... (continued): ames."), in the candidate pool for 124
+            # of 225 retrieval questions and in the final top 8 for 8 (2026-12-09).
+            if start + size >= len(section):
+                break
             start += size - overlap
     return out
 
