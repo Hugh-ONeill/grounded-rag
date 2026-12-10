@@ -1,0 +1,1680 @@
+# Blind questions, written by eval/gen_blind.py and FROZEN by commit.
+# Writer: qwen3.8:27b, shown one sampled passage at a time (seed 'blind-2026-12-09'); it
+# never saw a gold question. expect_source is the passage's document ("$" = exact
+# match); expect_answer is the answer phrase copied from that passage.
+# split: read the failures of `dev`; report `holdout` by score only and do not
+# tune to it. Scored by `python -m eval.run_blind`; not part of the pre-push gate.
+# A question may be removed for being wrong about its passage. Do not reword one
+# to make it pass.
+- question: How do you perform a sideways hop while using the Acro Bike in the core series games?
+  expect_source: bulbapedia#Acro Bike § In the core series games / Effect / =Tricks=$
+  expect_answer: sideways hop
+  stratum: bulbapedia
+  split: dev
+- question: What type of move is Heat Wave classified as from Generation VI onwards?
+  expect_source: bulbapedia#Heat Wave (move) § Effect / Generation VI onwards$
+  expect_answer: wind move
+  stratum: bulbapedia
+  split: holdout
+- question: What is the power of the move Flying Press in Generation VI?
+  expect_source: bulbapedia#Flying Press (move) § Effect / Generation VI$
+  expect_answer: '80'
+  stratum: bulbapedia
+  split: dev
+- question: What physical reaction might a person have if they inhale the cotton spores produced by Jumpluff?
+  expect_source: bulbapedia#Jumpluff (Pokémon) § Biology$
+  expect_answer: coughs and itchiness
+  stratum: bulbapedia
+  split: holdout
+- question: Can Power Construct be copied by Trace?
+  expect_source: bulbapedia#Power Construct (Ability) § Effect / In battle$
+  expect_answer: cannot be copied
+  stratum: bulbapedia
+  split: dev
+- question: What specific stat change happens to a user who powers up Roost with a Flyinium Z into Z-Roost?
+  expect_source: bulbapedia#Roost (move) § Effect / Generation V$
+  expect_answer: reset
+  stratum: bulbapedia
+  split: holdout
+- question: Which specific Apricorn is used to make a Moon Ball?
+  expect_source: bulbapedia#Moon Ball$
+  expect_answer: Yellow Apricorns
+  stratum: bulbapedia
+  split: dev
+- question: What Pokémon does Electrike evolve into?
+  expect_source: bulbapedia#Electrike (Pokémon) § Biology / Evolution$
+  expect_answer: Manectric
+  stratum: bulbapedia
+  split: holdout
+- question: How does Silcoon obtain its nourishment while in its cocoon?
+  expect_source: bulbapedia#Silcoon (Pokémon) § Biology$
+  expect_answer: Dew and rainwater
+  stratum: bulbapedia
+  split: dev
+- question: Why might a Pokemon using Metronome in Generation IX fail to hit a close-range move if the
+    target is far away?
+  expect_source: 'bulbapedia#Metronome (move) § Effect / Generation IX / Pokémon Legends: Z-A$'
+  expect_answer: position relative to the target
+  stratum: bulbapedia
+  split: holdout
+- question: Which Pokemon has Blue Flare as one of its signature moves?
+  expect_source: bulbapedia#Blue Flare (move)$
+  expect_answer: Reshiram
+  stratum: bulbapedia
+  split: dev
+- question: What location in the Johto region is mentioned as a typical habitat for Charizard?
+  expect_source: bulbapedia#Charizard (Pokémon) § Biology$
+  expect_answer: Charicific Valley
+  stratum: bulbapedia
+  split: holdout
+- question: What is the name of the exclusive Z-Move used by Zenith Marshadow?
+  expect_source: bulbapedia#Mythical Pokémon § List of Mythical Pokémon / Generation VII / Marshadow$
+  expect_answer: Soul-Stealing 7-Star Strike
+  stratum: bulbapedia
+  split: dev
+- question: In Generation III, does HP lost from Pain Split count toward the damage accumulated by Bide?
+  expect_source: bulbapedia#Bide (move) § Effect / Generation III$
+  expect_answer: contributes to the accumulated damage
+  stratum: bulbapedia
+  split: holdout
+- question: What Pokémon does Duosion evolve into?
+  expect_source: bulbapedia#Duosion (Pokémon) § Biology / Evolution$
+  expect_answer: Reuniclus
+  stratum: bulbapedia
+  split: dev
+- question: What is the name of the subcategory of Legendary Pokémon that are typically restricted or
+    banned from official tournaments and battle facilities?
+  expect_source: bulbapedia#Legendary Pokémon § Terminology$
+  expect_answer: Special Pokémon
+  stratum: bulbapedia
+  split: holdout
+- question: What item is required to evolve Cottonee into Whimsicott?
+  expect_source: bulbapedia#Cottonee (Pokémon)$
+  expect_answer: Sun Stone
+  stratum: bulbapedia
+  split: dev
+- question: What Pokémon does Avalugg evolve from in Hisui?
+  expect_source: bulbapedia#Avalugg (Pokémon) § Biology / Evolution$
+  expect_answer: Bergmite
+  stratum: bulbapedia
+  split: holdout
+- question: Which Pokemon had Grassy Surge as its signature Ability prior to Generation VIII?
+  expect_source: bulbapedia#Grassy Surge (Ability)$
+  expect_answer: Tapu Bulu
+  stratum: bulbapedia
+  split: dev
+- question: What are the five Contest conditions that Cosplay Pikachu outfits correspond to?
+  expect_source: bulbapedia#Pikachu (Pokémon) § Biology / Forms / Cosplay Pikachu$
+  expect_answer: Cool, Beautiful, Cute, Clever, and Tough
+  stratum: bulbapedia
+  split: holdout
+- question: What physical feature distinguishes female Ledyba from males according to its biology?
+  expect_source: bulbapedia#Ledyba (Pokémon) § Biology$
+  expect_answer: antennae
+  stratum: bulbapedia
+  split: dev
+- question: How much money can you receive for selling a Starf Berry to the gourmet maniac on Route 5
+    in Generation V?
+  expect_source: bulbapedia#Starf Berry § In the core series games / Price$
+  expect_answer: $30,000
+  stratum: bulbapedia
+  split: holdout
+- question: What is the only known move that Morpeko can learn?
+  expect_source: bulbapedia#Morpeko (Pokémon) § Biology$
+  expect_answer: Aura Wheel
+  stratum: bulbapedia
+  split: dev
+- question: What does Nebby evolve into when the Sun Flute and Moon Flute are played in harmony at the
+    Altar of the Moone?
+  expect_source: bulbapedia#Moon Flute § In the core series games / Effect$
+  expect_answer: Lunala
+  stratum: bulbapedia
+  split: holdout
+- question: What specific action causes Palafin to change into its Hero Form?
+  expect_source: bulbapedia#Palafin (Pokémon)$
+  expect_answer: switched out from battle
+  stratum: bulbapedia
+  split: dev
+- question: At what level does Drifloon evolve into Drifblim?
+  expect_source: bulbapedia#Drifblim (Pokémon)$
+  expect_answer: level 28
+  stratum: bulbapedia
+  split: holdout
+- question: 'What is the TM number for the Ghost move Shadow Punch in Pokémon Legends: Z-A?'
+  expect_source: bulbapedia#Shadow Punch (move)$
+  expect_answer: TM118
+  stratum: bulbapedia
+  split: dev
+- question: According to Pokémon Sleep, what can Weepinbell do even after falling down to the ground?
+  expect_source: bulbapedia#Weepinbell (Pokémon) § Biology$
+  expect_answer: sleep undisturbed
+  stratum: bulbapedia
+  split: holdout
+- question: If a Pokemon is holding a Power Herb, how many turns does it take to use the move Skull Bash?
+  expect_source: bulbapedia#Skull Bash (move) § Effect / Generation II to V$
+  expect_answer: one turn
+  stratum: bulbapedia
+  split: dev
+- question: What is the only Gem that can be obtained in Generation VI and later?
+  expect_source: bulbapedia#Normal Gem$
+  expect_answer: Normal Gem
+  stratum: bulbapedia
+  split: holdout
+- question: When a Pokémon with Parental Bond uses a move with a secondary effect that has a chance to
+    activate, does each strike have an independent chance?
+  expect_source: bulbapedia#Parental Bond (Ability) § Effect / In battle$
+  expect_answer: independent chance
+  stratum: bulbapedia
+  split: dev
+- question: In which generation was the move Calm Mind first introduced?
+  expect_source: bulbapedia#Calm Mind (move)$
+  expect_answer: Generation III
+  stratum: bulbapedia
+  split: holdout
+- question: What specific energy source do Ceruledge's blades consist of?
+  expect_source: bulbapedia#Ceruledge (Pokémon) § Biology$
+  expect_answer: lingering regrets of the fallen
+  stratum: bulbapedia
+  split: dev
+- question: What does Wartortle's tail symbolize?
+  expect_source: bulbapedia#Wartortle (Pokémon) § Biology$
+  expect_answer: longevity and good luck
+  stratum: bulbapedia
+  split: holdout
+- question: What is the accuracy of the move Will-O-Wisp in Generation VI and later?
+  expect_source: bulbapedia#Will-O-Wisp (move) § Effect / Generation VI onwards$
+  expect_answer: 85%
+  stratum: bulbapedia
+  split: dev
+- question: Which Pokémon is a natural predator of Mamoswine?
+  expect_source: bulbapedia#Mamoswine (Pokémon) § Biology$
+  expect_answer: Weavile
+  stratum: bulbapedia
+  split: holdout
+- question: What happens to a frozen Pokemon that has not recharged from Hyper Beam if its freeze status
+    is eliminated by Haze?
+  expect_source: bulbapedia#Haze (move) § Effect / Generation I$
+  expect_answer: unable to attack
+  stratum: bulbapedia
+  split: dev
+- question: What is the TM number for the Grass move Trailblaze in Pokémon Scarlet and Violet?
+  expect_source: bulbapedia#Trailblaze (move)$
+  expect_answer: TM020
+  stratum: bulbapedia
+  split: holdout
+- question: How much does the Defense stat increase for a Pokemon with the Marvel Scale ability while
+    it has a non-volatile status condition?
+  expect_source: bulbapedia#Marvel Scale (Ability) § Effect / In battle$
+  expect_answer: 50%
+  stratum: bulbapedia
+  split: dev
+- question: How much does the user's Speed stat increase if Hypnosis is powered up by a Psychium Z into
+    Z-Hypnosis?
+  expect_source: bulbapedia#Hypnosis (move) § Effect / Generation IV onward$
+  expect_answer: one stage
+  stratum: bulbapedia
+  split: holdout
+- question: In Pokémon Black 2 and White 2, what wild Pokémon can you encounter by taking the Magma Stone
+    to the special chamber in Reversal Mountain?
+  expect_source: bulbapedia#Magma Stone § In the core series games / Effect$
+  expect_answer: Heatran
+  stratum: bulbapedia
+  split: dev
+- question: What is the only move that Espathra is known to be capable of learning?
+  expect_source: bulbapedia#Espathra (Pokémon) § Biology$
+  expect_answer: Lumina Crash
+  stratum: bulbapedia
+  split: holdout
+- question: What service in Paldea uses Squawkabilly?
+  expect_source: bulbapedia#Squawkabilly (Pokémon) § Biology$
+  expect_answer: Flying Taxi service
+  stratum: bulbapedia
+  split: dev
+- question: When determining whether Photon Geyser is physical or special, are held item boosts like Choice
+    Band considered in the stat comparison?
+  expect_source: bulbapedia#Photon Geyser (move) § Effect$
+  expect_answer: are not
+  stratum: bulbapedia
+  split: holdout
+- question: In the movie Kyurem VS. The Sword of Justice, which legendary Pokémon is Keldeo associated
+    with?
+  expect_source: bulbapedia#Keldeo (Pokémon)$
+  expect_answer: Kyurem
+  stratum: bulbapedia
+  split: dev
+- question: What physical traits does Archen have instead of the ability to fly?
+  expect_source: bulbapedia#Archen (Pokémon) § Biology$
+  expect_answer: roost on trees
+  stratum: bulbapedia
+  split: holdout
+- question: What happens to a held Snorlium Z if the Pokémon it is on is traded to another player?
+  expect_source: bulbapedia#Snorlium Z § In the core series games / Effect / =Outside of battle=$
+  expect_answer: automatically removed
+  stratum: bulbapedia
+  split: dev
+- question: What type of material is Naclstack's body made of?
+  expect_source: bulbapedia#Naclstack (Pokémon) § Biology$
+  expect_answer: rock salt
+  stratum: bulbapedia
+  split: holdout
+- question: What type of Pokémon can Pelipper carry inside its throat pouch?
+  expect_source: bulbapedia#Pelipper (Pokémon) § Biology$
+  expect_answer: Pyukumuku
+  stratum: bulbapedia
+  split: dev
+- question: What happens to the user's Defense stat if Tickle is powered up by a Normalium Z in Gen 9?
+  expect_source: bulbapedia#Tickle (move) § Effect$
+  expect_answer: raised by one stage
+  stratum: bulbapedia
+  split: holdout
+- question: What item no longer affects Thunder Fang starting in Generation V?
+  expect_source: bulbapedia#Thunder Fang (move) § Effect / Generation V onwards$
+  expect_answer: King's Rock
+  stratum: bulbapedia
+  split: dev
+- question: What is the dual type of Ferroseed?
+  expect_source: bulbapedia#Ferroseed (Pokémon)$
+  expect_answer: Grass/Steel
+  stratum: bulbapedia
+  split: holdout
+- question: What physical feature on its head allows Mudkip to detect changes in air and water currents?
+  expect_source: bulbapedia#Mudkip (Pokémon) § Biology$
+  expect_answer: blue fin
+  stratum: bulbapedia
+  split: dev
+- question: How much does it cost to buy a single X Attack at Join Avenue's Market in the core series
+    games?
+  expect_source: bulbapedia#X Attack § In the core series games / Price$
+  expect_answer: $375
+  stratum: bulbapedia
+  split: holdout
+- question: What specific glitch occurred in Generation IV if a Pokemon under the effect of Rage selected
+    a different move?
+  expect_source: bulbapedia#Rage (move) § Effect / Generation IV to VII$
+  expect_answer: removes all volatile status conditions
+  stratum: bulbapedia
+  split: dev
+- question: 'In Pokémon Legends: Arceus, what is the power of the move Extrasensory?'
+  expect_source: 'bulbapedia#Extrasensory (move) § Effect / Generation VIII / Pokémon Legends: Arceus$'
+  expect_answer: '70'
+  stratum: bulbapedia
+  split: holdout
+- question: What Pokemon does Herdier evolve from?
+  expect_source: bulbapedia#Herdier (Pokémon) § Biology / Evolution$
+  expect_answer: Lillipup
+  stratum: bulbapedia
+  split: dev
+- question: What does the PP value of a move tell a player in the core series games?
+  expect_source: bulbapedia#Move § In the core series games / Properties / Standard values$
+  expect_answer: how many times
+  stratum: bulbapedia
+  split: holdout
+- question: What is the signature Pokemon associated with the Receiver ability?
+  expect_source: bulbapedia#Receiver (Ability)$
+  expect_answer: Passimian
+  stratum: bulbapedia
+  split: dev
+- question: What type of moves can Assist no longer call in Generation VI?
+  expect_source: bulbapedia#Assist (move) § Effect / Generation VI$
+  expect_answer: moves with a semi-invulnerable turn
+  stratum: bulbapedia
+  split: holdout
+- question: What item does Orthworm most commonly hold in Gen 9 OU?
+  expect_source: gen9ou_chaos#Orthworm$
+  expect_answer: leftovers
+  stratum: usage
+  split: dev
+- question: What is the most commonly used move for Bellossom in Gen 9 OU?
+  expect_source: gen9ou_chaos#Bellossom$
+  expect_answer: quiverdance
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used Tera Type for Rotom-Wash in Gen 9 OU?
+  expect_source: gen9ou_chaos#Rotom-Wash$
+  expect_answer: steel
+  stratum: usage
+  split: dev
+- question: Which Tera Type is most commonly used for Clawitzer in Gen 9 OU?
+  expect_source: gen9ou_chaos#Clawitzer$
+  expect_answer: fighting
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used move for Deoxys-Speed in Gen 9 OU?
+  expect_source: gen9ou_chaos#Deoxys-Speed$
+  expect_answer: psychoboost
+  stratum: usage
+  split: dev
+- question: What item does Azelf most commonly hold in Gen 9 OU, and what percentage of sets use it?
+  expect_source: gen9ou_chaos#Azelf$
+  expect_answer: focussash (48%)
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used move for Veluza in Gen 9 OU?
+  expect_source: gen9ou_chaos#Veluza$
+  expect_answer: filletaway
+  stratum: usage
+  split: dev
+- question: What item does Dusclops most commonly hold in Gen 9 OU?
+  expect_source: gen9ou_chaos#Dusclops$
+  expect_answer: eviolite
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used move for Bronzong in Gen 9 OU?
+  expect_source: gen9ou_chaos#Bronzong$
+  expect_answer: bodypress
+  stratum: usage
+  split: dev
+- question: What ability does Moltres almost exclusively use in Gen 9 OU?
+  expect_source: gen9ou_chaos#Moltres$
+  expect_answer: flamebody
+  stratum: usage
+  split: holdout
+- question: In Gen 9 OU, what is the most commonly used Tera Type for Munkidori?
+  expect_source: gen9ou_chaos#Munkidori$
+  expect_answer: ghost
+  stratum: usage
+  split: dev
+- question: In Gen 9 OU, what is the most common Tera Type for Swanna?
+  expect_source: gen9ou_chaos#Swanna$
+  expect_answer: ground
+  stratum: usage
+  split: holdout
+- question: In Gen 9 OU, which item does Meloetta most commonly hold?
+  expect_source: gen9ou_chaos#Meloetta$
+  expect_answer: assaultvest
+  stratum: usage
+  split: dev
+- question: What Tera type is most commonly used for Toxicroak in Gen 9 OU?
+  expect_source: gen9ou_chaos#Toxicroak$
+  expect_answer: ghost
+  stratum: usage
+  split: holdout
+- question: Which move does Whimsicott most commonly use in Gen 9 OU?
+  expect_source: gen9ou_chaos#Whimsicott$
+  expect_answer: moonblast
+  stratum: usage
+  split: dev
+- question: What is the most commonly used Tera type for Hoopa in Gen 9 OU?
+  expect_source: gen9ou_chaos#Hoopa$
+  expect_answer: fairy
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used move for Regidrago in Gen 9 OU?
+  expect_source: gen9ou_chaos#Regidrago$
+  expect_answer: dragonenergy
+  stratum: usage
+  split: dev
+- question: What is the most common Tera type for Exeggutor-Alola in Gen 9 OU?
+  expect_source: gen9ou_chaos#Exeggutor-Alola$
+  expect_answer: fire
+  stratum: usage
+  split: holdout
+- question: In Gen 9 OU, what is the most commonly held item for Midnight Lycanroc?
+  expect_source: gen9ou_chaos#Lycanroc-Midnight$
+  expect_answer: focussash
+  stratum: usage
+  split: dev
+- question: Which ability does Scyther almost exclusively use in Gen 9 OU?
+  expect_source: gen9ou_chaos#Scyther$
+  expect_answer: technician
+  stratum: usage
+  split: holdout
+- question: What is the most commonly held item for Copperajah in Gen 9 OU?
+  expect_source: gen9ou_chaos#Copperajah$
+  expect_answer: lifeorb
+  stratum: usage
+  split: dev
+- question: What is the most common item held by Forretress in Gen 9 OU?
+  expect_source: gen9ou_chaos#Forretress$
+  expect_answer: leftovers
+  stratum: usage
+  split: holdout
+- question: In Gen 9 OU, what is the most common Tera Type for Meganium?
+  expect_source: gen9ou_chaos#Meganium$
+  expect_answer: poison
+  stratum: usage
+  split: dev
+- question: What is the most commonly used ability for Electivire in Gen 9 OU?
+  expect_source: gen9ou_chaos#Electivire$
+  expect_answer: motordrive
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used Tera type for Grimmsnarl in Gen 9 OU?
+  expect_source: gen9ou_chaos#Grimmsnarl$
+  expect_answer: steel
+  stratum: usage
+  split: dev
+- question: What is the most commonly used Tera Type for Corviknight in Gen 9 OU?
+  expect_source: gen9ou_chaos#Corviknight$
+  expect_answer: dragon
+  stratum: usage
+  split: holdout
+- question: What move does Porygon2 always use when playing in Gen 2 OU?
+  expect_source: gen2ou_chaos#Porygon2$
+  expect_answer: recover
+  stratum: usage
+  split: dev
+- question: What is the most common Tera Type for Ampharos in Gen 9 OU?
+  expect_source: gen9ou_chaos#Ampharos$
+  expect_answer: electric
+  stratum: usage
+  split: holdout
+- question: What move does Thundurus most commonly use in Gen 9 OU?
+  expect_source: gen9ou_chaos#Thundurus$
+  expect_answer: thunderwave
+  stratum: usage
+  split: dev
+- question: What is the most common Tera Type for Farigiraf in Gen 9 OU?
+  expect_source: gen9ou_chaos#Farigiraf$
+  expect_answer: fighting
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used Tera Type for Probopass in Gen 9 OU?
+  expect_source: gen9ou_chaos#Probopass$
+  expect_answer: fighting
+  stratum: usage
+  split: dev
+- question: What is the most commonly held item for Heatran in Gen 9 OU?
+  expect_source: gen9ou_chaos#Heatran$
+  expect_answer: leftovers
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used move for Thundurus-Therian in Gen 9 OU?
+  expect_source: gen9ou_chaos#Thundurus-Therian$
+  expect_answer: voltswitch
+  stratum: usage
+  split: dev
+- question: In Gen 9 OU, what is the most commonly used Tera type for Lycanroc?
+  expect_source: gen9ou_chaos#Lycanroc$
+  expect_answer: rock
+  stratum: usage
+  split: holdout
+- question: Which item is most commonly held by Meowstic in Gen 9 OU?
+  expect_source: gen9ou_chaos#Meowstic$
+  expect_answer: lightclay
+  stratum: usage
+  split: dev
+- question: Which item is most commonly held by Exeggutor in Gen 9 OU?
+  expect_source: gen9ou_chaos#Exeggutor$
+  expect_answer: sitrusberry
+  stratum: usage
+  split: holdout
+- question: What item does Dusknoir most commonly hold in Gen 9 OU?
+  expect_source: gen9ou_chaos#Dusknoir$
+  expect_answer: assaultvest
+  stratum: usage
+  split: dev
+- question: What is the most commonly used move for Delphox in Gen 9 OU?
+  expect_source: gen9ou_chaos#Delphox$
+  expect_answer: flamethrower
+  stratum: usage
+  split: holdout
+- question: What is the most commonly used Tera Type for Inteleon in Gen 9 OU?
+  expect_source: gen9ou_chaos#Inteleon$
+  expect_answer: water
+  stratum: usage
+  split: dev
+- question: In Gen 9 OU, what is the most commonly used move for Excadrill?
+  expect_source: gen9ou_chaos#Excadrill$
+  expect_answer: earthquake
+  stratum: usage
+  split: holdout
+- question: In the Gen 9 Monotype format, which Pokemon does Hydreigon's Nasty Plot set help Dragonite
+    by breaking physical walls for?
+  expect_source: smogon#Hydreigon (gen9monotype) — Nasty Plot (Dragon)$
+  expect_answer: Dragonite
+  stratum: monotype
+  split: dev
+- question: What item is recommended for the Lycanroc-Dusk set in Gen 9 Monotype?
+  expect_source: smogon#Lycanroc-Dusk (gen9monotype) — Choice Band (Rock)$
+  expect_answer: Choice Band
+  stratum: monotype
+  split: holdout
+- question: What item does the recommended Gen 9 Monotype set for Hisuian Zoroark use?
+  expect_source: smogon#Zoroark-Hisui (gen9monotype) — Choice Scarf (Ghost)$
+  expect_answer: Choice Scarf
+  stratum: monotype
+  split: dev
+- question: What specific EV spread is recommended for Raging Bolt in its Calm Mind set in Gen 9 Monotype?
+  expect_source: smogon#Raging Bolt (gen9monotype) — Calm Mind (Electric)$
+  expect_answer: 124 HP, 252 SPA, 132 SPE
+  stratum: monotype
+  split: holdout
+- question: Which Pokemon does the Gen 9 Monotype guide suggest pairing with Empoleon in its Specially
+    Defensive Water set to make its Roar more dangerous?
+  expect_source: smogon#Empoleon (gen9monotype) — Specially Defensive (Water)$
+  expect_answer: Toxapex
+  stratum: monotype
+  split: dev
+- question: In the Gen 9 Monotype format, which Pokemon can use a Choice Scarf to revenge kill faster
+    threats like Iron Valiant and Meowscarada for Terrakion?
+  expect_source: smogon#Terrakion (gen9monotype) — Swords Dance (Rock)$
+  expect_answer: Iron Boulder
+  stratum: monotype
+  split: holdout
+- question: In the Gen 9 Monotype Gliscor Swords Dance set, which Pokemon can handle Hex Dragapult and
+    Spectrier?
+  expect_source: smogon#Gliscor (gen9monotype) — Swords Dance (Ground)$
+  expect_answer: Ursaluna-B
+  stratum: monotype
+  split: dev
+- question: What ability does Skarmory most commonly run in Gen 9 Monotype?
+  expect_source: gen9monotype_set#Steel-Skarmory$
+  expect_answer: Sturdy
+  stratum: monotype
+  split: holdout
+- question: In Gen 9 Monotype, which Pokemon does the passage mention as a partner that appreciates Heatran
+    using Stealth Rock to free up a moveslot?
+  expect_source: smogon#Heatran (gen9monotype) — Air Balloon (Steel)$
+  expect_answer: ludon
+  stratum: monotype
+  split: dev
+- question: What item does Smogon recommend for Infernape in the Gen 9 Monotype format?
+  expect_source: smogon#Infernape (gen9monotype) — Choice Band (Fire)$
+  expect_answer: Choice Band
+  stratum: monotype
+  split: holdout
+- question: Which teammate is noted for removing Steel-types like Heatran and weakening Clefable's checks
+    like Articuno in Gen 9 Monotype?
+  expect_source: smogon#Clefable (gen9monotype) — Calm Mind$
+  expect_answer: Iron Valiant
+  stratum: monotype
+  split: dev
+- question: Which specific partner is mentioned as benefiting from Archaludon's speed control to use a
+    Choice Specs or Nasty Plot set in Gen 9 Monotype?
+  expect_source: smogon#Archaludon (gen9monotype) — Choice Scarf (Steel)$
+  expect_answer: Gholdengo
+  stratum: monotype
+  split: holdout
+- question: Which Pokemon in Gen 9 Monotype is noted for dealing with special attackers like Flutter Mane
+    to support Rotom-Wash?
+  expect_source: smogon#Rotom-Wash (gen9monotype) — Nasty Plot (Electric)$
+  expect_answer: Assault Vest Magnezone
+  stratum: monotype
+  split: dev
+- question: In a Gen 9 Monotype Poison team, which Pokemon can use Spore to give Okidogi free turns to
+    set up with Bulk Up?
+  expect_source: smogon#Okidogi (gen9monotype) — Bulk Up (Poison)$
+  expect_answer: Amoonguss
+  stratum: monotype
+  split: holdout
+- question: In Gen 9 Monotype, what ability does Hisuian Goodra use to remove items from defensive Pokemon
+    like Iron Hands?
+  expect_source: smogon#Raging Bolt (gen9monotype) — The Dog of Thunder (Choice Specs) (Dragon)$
+  expect_answer: Knock Off
+  stratum: monotype
+  split: dev
+- question: In Gen 9 Monotype, what move can Sneasler use to remove bulky Ghost- and Psychic-type walls
+    like Gholdengo?
+  expect_source: smogon#Sneasler (gen9monotype) — Unburden (Fighting)$
+  expect_answer: Throat Chop
+  stratum: monotype
+  split: holdout
+- question: What item is recommended for Maushold to maximize the accuracy of Population Bomb in Gen 9
+    Monotype?
+  expect_source: smogon#Maushold (gen9monotype) — Tidy Up Sweeper$
+  expect_answer: Wide Lens
+  stratum: monotype
+  split: dev
+- question: What ability allows Excadrill to hit Levitate users with Earthquake in Gen 9 Monotype?
+  expect_source: smogon#Excadrill (gen9monotype)$
+  expect_answer: Mold Breaker
+  stratum: monotype
+  split: holdout
+- question: In Gen 9 Monotype, why is Terrain Extender considered crucial for Indeedee-M's Psychic set?
+  expect_source: smogon#Indeedee (gen9monotype) — Terrain Setter (Psychic)$
+  expect_answer: prevents Ceruledge, Bisharp, and Hisuian Samurott
+  stratum: monotype
+  split: dev
+- question: Which item allows Keldeo to switch in safely without taking damage from entry hazards in its
+    Gen 9 Monotype Calm Mind set?
+  expect_source: smogon#Keldeo (gen9monotype) — Calm Mind (Water)$
+  expect_answer: Heavy-Duty Boots
+  stratum: monotype
+  split: holdout
+- question: In the Gen 9 Monotype Zapdos SubRoost set, which item is recommended?
+  expect_source: smogon#Zapdos (gen9monotype) — SubRoost (Flying)$
+  expect_answer: Heavy-Duty Boots
+  stratum: monotype
+  split: dev
+- question: What ability does Spectrier use to absorb status moves in its Gen 9 Monotype set?
+  expect_source: smogon#Spectrier (gen9monotype) — Specstrier$
+  expect_answer: Good as Gold
+  stratum: monotype
+  split: holdout
+- question: What is the most common ability used on Golurk in Gen 9 Monotype?
+  expect_source: gen9monotype_set#Ghost-Golurk$
+  expect_answer: No Guard
+  stratum: monotype
+  split: dev
+- question: What ability does Flutter Mane always have in Gen 9 Monotype?
+  expect_source: gen9monotype_set#Ghost-Flutter Mane$
+  expect_answer: Protosynthesis
+  stratum: monotype
+  split: holdout
+- question: In Gen 9 Monotype, what move allows Great Tusk to outspeed threats like Choice Specs Flutter
+    Mane and Dragapult by boosting its Speed?
+  expect_source: smogon#Great Tusk (gen9monotype) — Offensive Utility (Fighting)$
+  expect_answer: Rapid Spin
+  stratum: monotype
+  split: dev
+- question: In Gen 9 Monotype, which partner is noted for breaking past Steel-type threats and physical
+    walls like Scizor and Skarmory that Alolan Muk struggles to dent?
+  expect_source: smogon#Muk-Alola (gen9monotype) — Specially Defensive (Poison)$
+  expect_answer: Iron Moth
+  stratum: monotype
+  split: holdout
+- question: What is the most commonly used ability for Vivillon on Bug-type teams in Gen 9 Monotype?
+  expect_source: gen9monotype_set#Bug-Vivillon$
+  expect_answer: Compound Eyes
+  stratum: monotype
+  split: dev
+- question: What are the EVs for the recommended Mixed Attacker Iron Valiant set in Gen 9 Monotype?
+  expect_source: smogon#Iron Valiant (gen9monotype) — Mixed Attacker (Fairy)$
+  expect_answer: 252 ATK, 4 SPA, 252 SPE
+  stratum: monotype
+  split: holdout
+- question: In the Gen 9 Monotype Iron Treads Special Tank (Ground) set, which Pokemon is mentioned as
+    helping with the Flying matchup by using Smack Down?
+  expect_source: smogon#Iron Treads (gen9monotype) — Special Tank (Ground)$
+  expect_answer: Mamoswine
+  stratum: monotype
+  split: dev
+- question: What nature is recommended for Latios in its Calm Mind set in Gen 9 Monotype?
+  expect_source: smogon#Latios (gen9monotype) — Calm Mind (Psychic)$
+  expect_answer: Timid
+  stratum: monotype
+  split: holdout
+- question: What is the base stat total for Blastoise?
+  expect_source: pokedex#Blastoise$
+  expect_answer: '530'
+  stratum: pokedex
+  split: dev
+- question: What are the abilities of Sliggoo-Hisui?
+  expect_source: pokedex#Sliggoo-Hisui$
+  expect_answer: Sap Sipper, Shell Armor
+  stratum: pokedex
+  split: holdout
+- question: What is the hidden ability of the Pokemon Shroodle?
+  expect_source: pokedex#Shroodle$
+  expect_answer: Prankster
+  stratum: pokedex
+  split: dev
+- question: According to the Sun Pokédex entry, why does Scizor use its wings to adjust its body temperature?
+  expect_source: pokedex#Scizor$
+  expect_answer: metal body would become too hot
+  stratum: pokedex
+  split: holdout
+- question: According to the Ruby Pokedex entry, what do Shuckle's stored berries mix with to become a
+    juice?
+  expect_source: pokedex#Shuckle$
+  expect_answer: body fluids
+  stratum: pokedex
+  split: dev
+- question: What is the hidden ability of Trubbish?
+  expect_source: pokedex#Trubbish$
+  expect_answer: Aftermath
+  stratum: pokedex
+  split: holdout
+- question: What is Swirlix's hidden ability?
+  expect_source: pokedex#Swirlix$
+  expect_answer: Unburden
+  stratum: pokedex
+  split: dev
+- question: 'In Legends: Arceus, what does it indicate when Quilava turns its back to you?'
+  expect_source: pokedex#Quilava$
+  expect_answer: forthcoming attack
+  stratum: pokedex
+  split: holdout
+- question: What can Metang tear through as if it were silk according to its Emerald Pokedex entry?
+  expect_source: pokedex#Metang$
+  expect_answer: thick iron sheets
+  stratum: pokedex
+  split: dev
+- question: What is Magmortar's base special attack stat?
+  expect_source: pokedex#Magmortar$
+  expect_answer: '125'
+  stratum: pokedex
+  split: holdout
+- question: What ability does Zacian-Crowned have?
+  expect_source: pokedex#Zacian-Crowned$
+  expect_answer: Intrepid Sword
+  stratum: pokedex
+  split: dev
+- question: What is the hidden ability of Diggersby?
+  expect_source: pokedex#Diggersby$
+  expect_answer: Huge Power
+  stratum: pokedex
+  split: holdout
+- question: What is the hidden ability of Hisuian Avalugg?
+  expect_source: pokedex#Avalugg-Hisui$
+  expect_answer: Sturdy
+  stratum: pokedex
+  split: dev
+- question: How many times per second can Pikipek peck at a tree according to its Sun Pokedex entry?
+  expect_source: pokedex#Pikipek$
+  expect_answer: 16 times a second
+  stratum: pokedex
+  split: holdout
+- question: According to the Scarlet Pokédex entry, where does Houndstone spend most of its time sleeping?
+  expect_source: pokedex#Houndstone$
+  expect_answer: graveyards
+  stratum: pokedex
+  split: dev
+- question: According to the Ruby Pokedex entry, what does Smoochum do to make sure its face isn't dirty?
+  expect_source: pokedex#Smoochum$
+  expect_answer: look for its reflection
+  stratum: pokedex
+  split: holdout
+- question: What is the hidden ability of the Live Coal Pokémon, Magby?
+  expect_source: pokedex#Magby$
+  expect_answer: Vital Spirit
+  stratum: pokedex
+  split: dev
+- question: According to the White Pokedex entry, what happens to Tepig's fire when it catches a cold?
+  expect_source: pokedex#Tepig$
+  expect_answer: pitch-black smoke
+  stratum: pokedex
+  split: holdout
+- question: What is the hidden ability of the Fire and Steel-type Pokemon Heatran?
+  expect_source: pokedex#Heatran$
+  expect_answer: Flame Body
+  stratum: pokedex
+  split: dev
+- question: According to the Diamond Pokedex entry, how many degrees F does the area cool if Gengar is
+    hiding?
+  expect_source: pokedex#Gengar$
+  expect_answer: nearly 10 degrees F
+  stratum: pokedex
+  split: holdout
+- question: What is Delibird's hidden ability?
+  expect_source: pokedex#Delibird$
+  expect_answer: Insomnia
+  stratum: pokedex
+  split: dev
+- question: What is Hitmontop's hidden ability?
+  expect_source: pokedex#Hitmontop$
+  expect_answer: Steadfast
+  stratum: pokedex
+  split: holdout
+- question: What is Charmander's base stat total?
+  expect_source: pokedex#Charmander$
+  expect_answer: '309'
+  stratum: pokedex
+  split: dev
+- question: What is the hidden ability of Octillery?
+  expect_source: pokedex#Octillery$
+  expect_answer: Moody
+  stratum: pokedex
+  split: holdout
+- question: What are the base stats for Basculin?
+  expect_source: pokedex#Basculin$
+  expect_answer: HP 70, Attack 92
+  stratum: pokedex
+  split: dev
+- question: According to the Sun Pokédex entry, what does Boldore's orange crystal provide fuel for?
+  expect_source: pokedex#Boldore$
+  expect_answer: a hundred dump trucks
+  stratum: pokedex
+  split: holdout
+- question: What is the base stat total for Zeraora?
+  expect_source: pokedex#Zeraora$
+  expect_answer: '600'
+  stratum: pokedex
+  split: dev
+- question: According to the HeartGold Pokedex entry, what does Cyndaquil do for protection if it is attacked?
+  expect_source: pokedex#Cyndaquil$
+  expect_answer: flares up its back
+  stratum: pokedex
+  split: holdout
+- question: According to the Ultra Sun Pokédex entry, what material were firefighters' outfits historically
+    made from?
+  expect_source: pokedex#Talonflame$
+  expect_answer: Talonflame wings
+  stratum: pokedex
+  split: dev
+- question: In the LeafGreen Pokédex entry, how many tails does a Vulpix have when it is born?
+  expect_source: pokedex#Vulpix$
+  expect_answer: one snow- white tail
+  stratum: pokedex
+  split: holdout
+- question: What power does Suicune have according to its Ruby Pokedex entry?
+  expect_source: pokedex#Suicune$
+  expect_answer: purify dirty water
+  stratum: pokedex
+  split: dev
+- question: What is the hidden ability of Frosmoth?
+  expect_source: pokedex#Frosmoth$
+  expect_answer: Ice Scales
+  stratum: pokedex
+  split: holdout
+- question: What is the base stat total for Doublade?
+  expect_source: pokedex#Doublade$
+  expect_answer: '448'
+  stratum: pokedex
+  split: dev
+- question: According to the Ultra Sun Pokedex entry, what material was harder than steel and used to
+    make helmets from Rampardos's skull?
+  expect_source: pokedex#Rampardos$
+  expect_answer: steel
+  stratum: pokedex
+  split: holdout
+- question: According to the Emerald Pokedex entry, how do Beldum communicate with each other?
+  expect_source: pokedex#Beldum$
+  expect_answer: brain waves
+  stratum: pokedex
+  split: dev
+- question: 'According to the Legends: Arceus Pokedex entry, what does Mothim scatter as it flaps its
+    wings?'
+  expect_source: pokedex#Mothim$
+  expect_answer: steel-colored scales
+  stratum: pokedex
+  split: holdout
+- question: 'According to the Legends: Arceus Pokedex entry, what would happen to anyone who showed disrespect
+    to Mesprit?'
+  expect_source: pokedex#Mesprit$
+  expect_answer: emotions thrown into disarray
+  stratum: pokedex
+  split: dev
+- question: What is the hidden ability of Basculin-Blue-Striped?
+  expect_source: pokedex#Basculin-Blue-Striped$
+  expect_answer: Mold Breaker
+  stratum: pokedex
+  split: holdout
+- question: According to the Diamond Pokedex entry, how much voltage does Electivire release when it presses
+    its tails against a foe?
+  expect_source: pokedex#Electivire$
+  expect_answer: over 20,000 volts
+  stratum: pokedex
+  split: dev
+- question: According to the Crystal Pokedex entry, what can Rhydon shatter by lightly spinning its horn?
+  expect_source: pokedex#Rhydon$
+  expect_answer: a diamond in the rough
+  stratum: pokedex
+  split: holdout
+- question: At what level does Treecko learn the move Quick Guard in Scarlet and Violet?
+  expect_source: learnset#Treecko$
+  expect_answer: level 15
+  stratum: learnset
+  split: dev
+- question: At what level does Oddish learn Moonblast in Scarlet and Violet?
+  expect_source: learnset#Oddish$
+  expect_answer: '28'
+  stratum: learnset
+  split: holdout
+- question: At what level does Wyrdeer learn Megahorn by leveling up in Scarlet and Violet?
+  expect_source: learnset#Wyrdeer$
+  expect_answer: '62'
+  stratum: learnset
+  split: dev
+- question: At what level does Nacli learn the move Recover in Scarlet and Violet?
+  expect_source: learnset#Nacli$
+  expect_answer: '25'
+  stratum: learnset
+  split: holdout
+- question: At what level does Dunsparce learn the move Coil in Scarlet and Violet?
+  expect_source: learnset#Dunsparce$
+  expect_answer: level 44
+  stratum: learnset
+  split: dev
+- question: At what level does Alolan Diglett learn the move Sucker Punch?
+  expect_source: learnset#Diglett-Alola$
+  expect_answer: level 20
+  stratum: learnset
+  split: holdout
+- question: What level does Wartortle learn Shell Smash in Scarlet and Violet?
+  expect_source: learnset#Wartortle$
+  expect_answer: '35'
+  stratum: learnset
+  split: dev
+- question: What TM can Mega Audino learn to increase its Attack and Special Attack stats?
+  expect_source: learnset#Audino-Mega$
+  expect_answer: Work Up
+  stratum: learnset
+  split: holdout
+- question: What move does Lotad learn at level 38 in Scarlet and Violet?
+  expect_source: learnset#Lotad$
+  expect_answer: Zen Headbutt
+  stratum: learnset
+  split: dev
+- question: At what level does Capsakid learn Zen Headbutt by leveling up?
+  expect_source: learnset#Capsakid$
+  expect_answer: '28'
+  stratum: learnset
+  split: holdout
+- question: At what level does Croagunk learn Nasty Plot in Scarlet and Violet?
+  expect_source: learnset#Croagunk$
+  expect_answer: level 40
+  stratum: learnset
+  split: dev
+- question: At what level does Furret learn Sucker Punch in Scarlet and Violet?
+  expect_source: learnset#Furret$
+  expect_answer: '36'
+  stratum: learnset
+  split: holdout
+- question: At what level does Kecleon learn Shadow Claw in Brilliant Diamond and Shining Pearl?
+  expect_source: learnset#Kecleon$
+  expect_answer: level 33
+  stratum: learnset
+  split: dev
+- question: What move does Golduck learn at level 18 in Scarlet and Violet?
+  expect_source: learnset#Golduck$
+  expect_answer: Zen Headbutt
+  stratum: learnset
+  split: holdout
+- question: What move does Hisuian Zoroark learn at level 46 in Scarlet and Violet?
+  expect_source: learnset#Zoroark-Hisui$
+  expect_answer: Bitter Malice
+  stratum: learnset
+  split: dev
+- question: 'At what level does Crobat learn Leech Life in Legends: Arceus?'
+  expect_source: learnset#Crobat$
+  expect_answer: level 43
+  stratum: learnset
+  split: holdout
+- question: Which move appears in the continuation of Graveler's learnset?
+  expect_source: learnset#Graveler$
+  expect_answer: Stone Edge
+  stratum: learnset
+  split: dev
+- question: What egg move can Tarountula learn in Scarlet and Violet that is also a TM move?
+  expect_source: learnset#Tarountula$
+  expect_answer: Lunge
+  stratum: learnset
+  split: holdout
+- question: At what level does Morpeko learn the move Thrash?
+  expect_source: learnset#Morpeko$
+  expect_answer: level 60
+  stratum: learnset
+  split: dev
+- question: At what level does Chien-Pao learn the move Swords Dance?
+  expect_source: learnset#Chien-Pao$
+  expect_answer: level 25
+  stratum: learnset
+  split: holdout
+- question: What is the power of the Poison-type move Poison Fang?
+  expect_source: move#Poison Fang$
+  expect_answer: '50'
+  stratum: move
+  split: dev
+- question: What does the move Heart Swap do when used?
+  expect_source: move#Heart Swap$
+  expect_answer: swap stat changes
+  stratum: move
+  split: holdout
+- question: What does the move Guard Split do to the Defense and Special Defense stats of the user and
+    the target?
+  expect_source: move#Guard Split$
+  expect_answer: Averages Defense and Special Defense
+  stratum: move
+  split: dev
+- question: How much damage does the move Guardian of Alola deal based on the target's HP?
+  expect_source: move#Guardian of Alola$
+  expect_answer: 75% of its remaining HP
+  stratum: move
+  split: holdout
+- question: What is the power of the Sludge Bomb move?
+  expect_source: move#Sludge Bomb$
+  expect_answer: '90'
+  stratum: move
+  split: dev
+- question: What effect does the move Trailblaze have on the user's stats?
+  expect_source: move#Trailblaze$
+  expect_answer: Speed stat
+  stratum: move
+  split: holdout
+- question: What type of damage does the move Psywave inflict based on the user's level?
+  expect_source: move#Psywave$
+  expect_answer: between 50% and 150%
+  stratum: move
+  split: dev
+- question: What happens to the power of Fire Pledge when it is used alongside its grass counterpart?
+  expect_source: move#Fire Pledge$
+  expect_answer: power is boosted
+  stratum: move
+  split: holdout
+- question: What specific stat does the move Flower Shield raise for Grass-type Pokemon?
+  expect_source: move#Flower Shield$
+  expect_answer: Defense
+  stratum: move
+  split: dev
+- question: What is the PP cost of the move Seismic Toss?
+  expect_source: move#Seismic Toss$
+  expect_answer: '20'
+  stratum: move
+  split: holdout
+- question: What is the power of the Normal-type move Mega Kick?
+  expect_source: move#Mega Kick$
+  expect_answer: '120'
+  stratum: move
+  split: dev
+- question: What are the power, accuracy, and PP of the move Ice Ball?
+  expect_source: move#Ice Ball$
+  expect_answer: Power 30, accuracy 90, PP 20
+  stratum: move
+  split: holdout
+- question: What move has the effect of hurling a blob of mud to lower the target's Speed?
+  expect_source: move#Mud Shot$
+  expect_answer: Mud Shot
+  stratum: move
+  split: dev
+- question: What stat does the Fairy-type move Spirit Break have a chance to lower on the target?
+  expect_source: move#Spirit Break$
+  expect_answer: Special Attack
+  stratum: move
+  split: holdout
+- question: What two effects does the move Flatter have on the target Pokemon?
+  expect_source: move#Flatter$
+  expect_answer: Special Attack by one stage
+  stratum: move
+  split: dev
+- question: What is the power of the move Snipe Shot?
+  expect_source: move#Snipe Shot$
+  expect_answer: '80'
+  stratum: move
+  split: holdout
+- question: What is the power of the Flying-type move Chatter?
+  expect_source: move#Chatter$
+  expect_answer: '65'
+  stratum: move
+  split: dev
+- question: What is the power of the move Heat Wave?
+  expect_source: move#Heat Wave$
+  expect_answer: '95'
+  stratum: move
+  split: holdout
+- question: What is the maximum power that Heavy Slam can reach?
+  expect_source: move#Heavy Slam$
+  expect_answer: '120'
+  stratum: move
+  split: dev
+- question: What happens to the held berries of all Pokémon in the battle when Teatime is used?
+  expect_source: move#Teatime$
+  expect_answer: eats its held Berry
+  stratum: move
+  split: holdout
+- question: How many turns after it is used does the move Doom Desire actually hit the target?
+  expect_source: move#Doom Desire$
+  expect_answer: two turns
+  stratum: move
+  split: dev
+- question: What is the accuracy of the move Iron Tail?
+  expect_source: move#Iron Tail$
+  expect_answer: '75'
+  stratum: move
+  split: holdout
+- question: What does the move Doodle do to the user and its ally?
+  expect_source: move#Doodle$
+  expect_answer: changes the Abilities
+  stratum: move
+  split: dev
+- question: What does the move Endeavor do to the target's HP relative to the user's?
+  expect_source: move#Endeavor$
+  expect_answer: equal the user's
+  stratum: move
+  split: holdout
+- question: What is the maximum power of the move Crush Grip?
+  expect_source: move#Crush Grip$
+  expect_answer: 121 power
+  stratum: move
+  split: dev
+- question: What is the accuracy of the move Hypnosis?
+  expect_source: move#Hypnosis$
+  expect_answer: '60'
+  stratum: move
+  split: holdout
+- question: What is the power of the Flying-type move Wing Attack?
+  expect_source: move#Wing Attack$
+  expect_answer: '60'
+  stratum: move
+  split: dev
+- question: What specific stat does the move Eerie Impulse lower when it hits a target?
+  expect_source: move#Eerie Impulse$
+  expect_answer: Special Attack
+  stratum: move
+  split: holdout
+- question: What is the power of the move Feint Attack?
+  expect_source: move#Feint Attack$
+  expect_answer: '60'
+  stratum: move
+  split: dev
+- question: What is the accuracy of the move Ice Beam?
+  expect_source: move#Ice Beam$
+  expect_answer: '100'
+  stratum: move
+  split: holdout
+- question: What ball is created when you give a Pink Apricorn to Kurt in Azalea Town?
+  expect_source: item#Pink Apricorn$
+  expect_answer: Love Ball
+  stratum: item
+  split: dev
+- question: What type does the move Multi-Attack change to when a Pokemon is holding Dragon Memory?
+  expect_source: item#Dragon Memory$
+  expect_answer: Dragon
+  stratum: item
+  split: holdout
+- question: How much does the Toxic Plate increase the power of Poison-type moves?
+  expect_source: item#Toxic Plate$
+  expect_answer: 20%
+  stratum: item
+  split: dev
+- question: What does the Dragon Gem do when the holder uses a Dragon-type move?
+  expect_source: item#Dragon Gem$
+  expect_answer: 1.5× power
+  stratum: item
+  split: holdout
+- question: What happens when a Pokemon holding a Pecha Berry gets poisoned during a battle?
+  expect_source: item#Pecha Berry$
+  expect_answer: cure the poison
+  stratum: item
+  split: dev
+- question: What is the chance that a Pokemon holding Focus Band survives a hit at 1 HP?
+  expect_source: item#Focus Band$
+  expect_answer: 10%
+  stratum: item
+  split: holdout
+- question: What happens to a wild Pokémon's HP and status conditions if it is caught with a Heal Ball?
+  expect_source: item#Heal Ball$
+  expect_answer: immediately healed
+  stratum: item
+  split: dev
+- question: What aspect of a Pokémon's performance does holding a Green Scarf increase during a Super
+    Contest's Visual Competition?
+  expect_source: item#Green Scarf$
+  expect_answer: Smartness
+  stratum: item
+  split: holdout
+- question: What starting happiness level does a Pokémon have when caught using a Luxury Ball?
+  expect_source: item#Luxury Ball$
+  expect_answer: 200 happiness
+  stratum: item
+  split: dev
+- question: What type of moves can a Pokémon upgrade to Z-Moves by holding a Fairium Z?
+  expect_source: item#Fairium Z$
+  expect_answer: Fairy-type
+  stratum: item
+  split: holdout
+- question: What is the maximum number of coins the Coin Case can hold?
+  expect_source: item#Coin Case$
+  expect_answer: 50,000
+  stratum: item
+  split: dev
+- question: Which Sinnoh location does the Explorer Kit allow a trainer to access?
+  expect_source: item#Explorer Kit$
+  expect_answer: the Underground
+  stratum: item
+  split: holdout
+- question: How much additional damage do Dragon-Type moves deal when a Pokémon is holding a Draco Plate?
+  expect_source: item#Draco Plate$
+  expect_answer: 20% more damage
+  stratum: item
+  split: dev
+- question: What catch rate multiplier does the Dive Ball have when used on a wild Pokémon encountered
+    while surfing or fishing?
+  expect_source: item#Dive Ball$
+  expect_answer: 3.5×
+  stratum: item
+  split: holdout
+- question: What is the specific effect of the Chilan Berry when a Pokémon holding it is hit by a Normal-type
+    attack?
+  expect_source: item#Chilan Berry$
+  expect_answer: halve the damage
+  stratum: item
+  split: dev
+- question: What Z-Move does Eevee's Last Resort become when it holds the Eevium Z?
+  expect_source: item#Eevium Z$
+  expect_answer: Extreme Evoboost
+  stratum: item
+  split: holdout
+- question: What item can you give to Kurt in Azalea Town to have him make a Friend Ball?
+  expect_source: item#Green Apricorn$
+  expect_answer: Green Apricorn
+  stratum: item
+  split: dev
+- question: What effect does the item Binding Band have on multi-turn trapping moves?
+  expect_source: item#Binding Band$
+  expect_answer: doubles the per-turn damage
+  stratum: item
+  split: holdout
+- question: What is the purpose of the Blue Card item in Pokemon?
+  expect_source: item#Blue Card$
+  expect_answer: answer the daily question
+  stratum: item
+  split: dev
+- question: What does the item Awakening do to a sleeping Pokémon?
+  expect_source: item#Awakening$
+  expect_answer: Cures sleep
+  stratum: item
+  split: holdout
+- question: How many steps does a Super Repel last before its effect wears off?
+  expect_source: item#Super Repel$
+  expect_answer: 200 steps
+  stratum: item
+  split: dev
+- question: How many HP Effort Values does using a Pomeg Berry reduce?
+  expect_source: item#Pomeg Berry$
+  expect_answer: '10'
+  stratum: item
+  split: holdout
+- question: What item does Gyarados need to hold to Mega Evolve during battle?
+  expect_source: item#Gyaradosite$
+  expect_answer: Gyaradosite
+  stratum: item
+  split: dev
+- question: What is the primary function of the DNA Splicers item?
+  expect_source: item#DNA Splicers$
+  expect_answer: Fuses Kyurem
+  stratum: item
+  split: holdout
+- question: What happens to a Pokemon's HP if it is hit by a fatal attack while holding a Focus Sash at
+    full health?
+  expect_source: item#Focus Sash$
+  expect_answer: 1 HP
+  stratum: item
+  split: dev
+- question: What does the Roller Skates item allow the player to do?
+  expect_source: item#Roller Skates$
+  expect_answer: move quickly and off the grid
+  stratum: item
+  split: holdout
+- question: What Pokemon does Clamperl evolve into when traded while holding a Deep Sea Scale?
+  expect_source: item#Deep Sea Scale$
+  expect_answer: Gorebyss
+  stratum: item
+  split: dev
+- question: What power multiplier does the Normal Gem give to a Normal-type move when used?
+  expect_source: item#Normal Gem$
+  expect_answer: 1.5× power
+  stratum: item
+  split: holdout
+- question: What does the item Full Restore do for a Pokemon?
+  expect_source: item#Full Restore$
+  expect_answer: Restores HP to full
+  stratum: item
+  split: dev
+- question: What is the numerical change in evasion for a Pokemon holding Bright Powder?
+  expect_source: item#Bright Powder$
+  expect_answer: 1/9
+  stratum: item
+  split: holdout
+- question: How much healing does a Pokemon receive when a Water-type move hits it if it has the Dry Skin
+    ability?
+  expect_source: ability#Dry Skin$
+  expect_answer: 1/4 its maximum HP
+  stratum: ability
+  split: dev
+- question: What damage multiplier do Bug-type moves receive from the Swarm ability when a Pokemon's HP
+    is at one-third or less?
+  expect_source: ability#Swarm$
+  expect_answer: 1.5×
+  stratum: ability
+  split: holdout
+- question: How does the ability Air Lock affect weather effects while the Pokemon is in battle?
+  expect_source: ability#Air Lock$
+  expect_answer: Negates all effects of weather
+  stratum: ability
+  split: dev
+- question: What happens to a Pokemon's Attack stat when it has the Guts ability and is burned?
+  expect_source: ability#Guts$
+  expect_answer: 1.5× its Attack
+  stratum: ability
+  split: holdout
+- question: What is the effect of the Tinted Lens ability on a Pokémon's not-very-effective moves?
+  expect_source: ability#Tinted Lens$
+  expect_answer: doubles damage
+  stratum: ability
+  split: dev
+- question: What is the maximum chance for a Pokemon with the Honey Gather ability to pick up Honey after
+    a battle?
+  expect_source: ability#Honey Gather$
+  expect_answer: 50%
+  stratum: ability
+  split: holdout
+- question: What effect does the Vital Spirit ability have on a Pokemon's ability to fall asleep during
+    battle?
+  expect_source: ability#Vital Spirit$
+  expect_answer: Prevents sleep
+  stratum: ability
+  split: dev
+- question: Which sound-based move is unaffected by the Soundproof ability?
+  expect_source: ability#Soundproof$
+  expect_answer: Heal Bell
+  stratum: ability
+  split: holdout
+- question: How many turns does the Slow Start ability last when a Pokemon enters battle?
+  expect_source: ability#Slow Start$
+  expect_answer: five turns
+  stratum: ability
+  split: dev
+- question: How much does the Sand Force ability boost the power of Rock, Ground, and Steel moves during
+    a sandstorm?
+  expect_source: ability#Sand Force$
+  expect_answer: 1.3× their power
+  stratum: ability
+  split: holdout
+- question: In competitive play, what is the chance that a Pokémon with the Stench ability will make its
+    target flinch with each hit of a damaging move?
+  expect_source: ability#Stench$
+  expect_answer: 10%
+  stratum: ability
+  split: dev
+- question: Under what condition does the ability Quark Drive boost a Pokemon's highest stat?
+  expect_source: ability#Quark Drive$
+  expect_answer: Electric Terrain
+  stratum: ability
+  split: holdout
+- question: What ability allows a Pokemon to absorb Electric moves and raise its Speed by one stage?
+  expect_source: ability#Motor Drive$
+  expect_answer: Motor Drive
+  stratum: ability
+  split: dev
+- question: At what HP percentage does Darmanitan switch to Zen Mode?
+  expect_source: ability#Zen Mode$
+  expect_answer: 50% of its maximum HP
+  stratum: ability
+  split: holdout
+- question: What happens to a Pokémon's held item if it has the Klutz ability during battle?
+  expect_source: ability#Klutz$
+  expect_answer: cannot use its held item
+  stratum: ability
+  split: dev
+- question: What stat does the Supersweet Syrup ability lower on all adjacent opponents when a Pokémon
+    enters the battle?
+  expect_source: ability#Supersweet Syrup$
+  expect_answer: evasion stat
+  stratum: ability
+  split: holdout
+- question: What stat does the Wind Rider ability boost when a Pokemon is hit by a wind move?
+  expect_source: ability#Wind Rider$
+  expect_answer: Attack
+  stratum: ability
+  split: dev
+- question: What effect does the ability Scrappy have on Normal and Fighting moves against Ghost-type
+    Pokémon?
+  expect_source: ability#Scrappy$
+  expect_answer: hit Ghost Pokémon
+  stratum: ability
+  split: holdout
+- question: What happens to Mimikyu's form when its Disguise ability prevents damage from a move?
+  expect_source: ability#Disguise$
+  expect_answer: Busted Form
+  stratum: ability
+  split: dev
+- question: How does the Sheer Force ability affect a move's power and its secondary effects?
+  expect_source: ability#Sheer Force$
+  expect_answer: 1.3× their power
+  stratum: ability
+  split: holdout
+- question: What happens to damaging Fire moves when the Primordial Sea ability is active?
+  expect_source: ability#Primordial Sea$
+  expect_answer: fail
+  stratum: ability
+  split: dev
+- question: What two types of moves can a Pokémon with the Mind's Eye ability use to hit Ghost types?
+  expect_source: ability#Mind’s Eye$
+  expect_answer: Normal- and Fighting-type
+  stratum: ability
+  split: holdout
+- question: What happens to a Pokemon's Attack stat when a Grass-type move hits it and it has the Sap
+    Sipper ability?
+  expect_source: ability#Sap Sipper$
+  expect_answer: rises one stage
+  stratum: ability
+  split: dev
+- question: Which ability prevents other Pokémon from lowering a Pokemon's stats and is not bypassed by
+    Mold Breaker or Teravolt?
+  expect_source: ability#Full Metal Body$
+  expect_answer: Full Metal Body
+  stratum: ability
+  split: holdout
+- question: What happens to a Pokemon that hits an opponent with the Liquid Ooze ability using a leeching
+    move?
+  expect_source: ability#Liquid Ooze$
+  expect_answer: loses as many HP
+  stratum: ability
+  split: dev
+- question: What effect does the Imposter ability have when the Pokemon enters battle?
+  expect_source: ability#Imposter$
+  expect_answer: transforms into a random opponent
+  stratum: ability
+  split: holdout
+- question: What is the chance that a Pokemon with the Shed Skin ability cures a major status ailment
+    after each turn?
+  expect_source: ability#Shed Skin$
+  expect_answer: 33%
+  stratum: ability
+  split: dev
+- question: What is the chance of an attacking Pokemon getting burned if they touch a Pokemon with the
+    Flame Body ability?
+  expect_source: ability#Flame Body$
+  expect_answer: 30% chance
+  stratum: ability
+  split: holdout
+- question: Which ability is immune to being changed by Mummy when a contact move hits?
+  expect_source: ability#Mummy$
+  expect_answer: Multitype
+  stratum: ability
+  split: dev
+- question: What does the ability Moody do to a Pokemon's stats after each turn?
+  expect_source: ability#Moody$
+  expect_answer: raises a random stat two stages
+  stratum: ability
+  split: holdout
+- question: What item is recommended for Great Tusk in its Bulk Up set in Gen 9 OU?
+  expect_source: smogon#Great Tusk (gen9ou) — Bulk Up$
+  expect_answer: Booster Energy
+  stratum: smogon_set
+  split: dev
+- question: In Gen 9 OU, which move on Darkrai's Boots Attacker set is used to remove items like Assault
+    Vest from Alomomola?
+  expect_source: smogon#Darkrai (gen9ou) — Boots Attacker$
+  expect_answer: Knock Off
+  stratum: smogon_set
+  split: holdout
+- question: What ability does Samurott-Hisui have in the recommended Assault Vest set for Gen 9 OU?
+  expect_source: smogon#Samurott-Hisui (gen9ou) — Assault Vest$
+  expect_answer: Sharpness
+  stratum: smogon_set
+  split: dev
+- question: What move can Gengar use in Gen 2 OU to prevent a switch-in like Raikou from escaping before
+    using Explosion?
+  expect_source: smogon#Gengar (gen2ou) — Assassin$
+  expect_answer: Mean Look
+  stratum: smogon_set
+  split: holdout
+- question: In Gen 2 OU, what move allows Lovely Kiss Curselax Snorlax to check opposing Snorlax?
+  expect_source: smogon#Snorlax (gen2ou) — Curselax$
+  expect_answer: Lovely Kiss
+  stratum: smogon_set
+  split: dev
+- question: What item does the recommended Gen 9 OU Enamorus set hold?
+  expect_source: smogon#Enamorus (gen9ou) — Choice Scarf$
+  expect_answer: Choice Scarf
+  stratum: smogon_set
+  split: holdout
+- question: In Gen 9 OU, which Pokemon is mentioned as forming a great offensive core with Walking Wake
+    while threatening its checks with U-turn?
+  expect_source: smogon#Walking Wake (gen9ou) — Boots Attacker$
+  expect_answer: Ogerpon
+  stratum: smogon_set
+  split: dev
+- question: In the Gen 2 OU Donphan Offensive set, which move is suggested to phase Curse users like Tyranitar
+    and Steelix?
+  expect_source: smogon#Donphan (gen2ou) — Offensive$
+  expect_answer: Roar
+  stratum: smogon_set
+  split: holdout
+- question: In Gen 9 OU, which Pokemon is noted as greatly enjoying Walking Wake's efficiency in dismantling
+    its checks, specifically Unaware Clodsire?
+  expect_source: smogon#Walking Wake (gen9ou) — Sun Wallbreaker$
+  expect_answer: Raging Bolt
+  stratum: smogon_set
+  split: dev
+- question: In the Gen 9 OU Ceruledge Swords Dance set, which item works well with Bitter Blade to offset
+    recoil?
+  expect_source: smogon#Ceruledge (gen9ou) — Swords Dance$
+  expect_answer: Life Orb
+  stratum: smogon_set
+  split: holdout
+- question: What is the recommended nature for Darkrai in the All-Out Attacker set in Gen 9 OU?
+  expect_source: smogon#Darkrai (gen9ou) — All-Out Attacker$
+  expect_answer: Timid / Naive
+  stratum: smogon_set
+  split: dev
+- question: Which EV spread is recommended for Cresselia's Bulky Stored Power set in Gen 9 OU?
+  expect_source: smogon#Cresselia (gen9ou) — Bulky Stored Power$
+  expect_answer: 252 HP, 204 DEF, 52 SPE
+  stratum: smogon_set
+  split: holdout
+- question: Which move prevents faster phazers like Skarmory and Raikou from forcing Tyranitar out in
+    a Gen 2 OU Curse set?
+  expect_source: smogon#Tyranitar (gen2ou) — Curse$
+  expect_answer: Roar
+  stratum: smogon_set
+  split: dev
+- question: In the Gen 9 OU Dragonite Bulky Phazer set, which Steel-type Pokemon are mentioned as covering
+    Dragonite's shortcomings against threats like Kyurem and Weavile?
+  expect_source: smogon#Dragonite (gen9ou) — Bulky Phazer (3 Attacks + Roost)$
+  expect_answer: Gholdengo, Corviknight, and Tinkaton
+  stratum: smogon_set
+  split: holdout
+- question: In the Gen 9 OU Defensive Pivot set, which Pokemon is mentioned as a partner that can check
+    Weavile and Fire-types like Heatran for Amoonguss and Sinistcha?
+  expect_source: smogon#Rotom-Wash (gen9ou) — Defensive Pivot$
+  expect_answer: Rotom-W
+  stratum: smogon_set
+  split: dev
+- question: In Gen 2 OU, which Rhydon Curse set move is used to phaze out Mean Look Umbreon and Misdreavus?
+  expect_source: smogon#Rhydon (gen2ou) — Curse$
+  expect_answer: Roar
+  stratum: smogon_set
+  split: holdout
+- question: In Gen 9 OU, which Pokemon are mentioned as beneficial teammates for Skarmory because they
+    can pivot, unlike Corviknight?
+  expect_source: smogon#Skarmory (gen9ou) — Defensive$
+  expect_answer: Rotom-W, U-turn Gliscor
+  stratum: smogon_set
+  split: dev
+- question: In Gen 9 OU, why is Freeze-Dry the preferred Ice-type STAB move for Kyurem in the Substitute
+    + Protect set?
+  expect_source: smogon#Kyurem (gen9ou) — Substitute + Protect$
+  expect_answer: denting bulky Water-types
+  stratum: smogon_set
+  split: holdout
+- question: What item is recommended for Clefable's Mixed Attacker set in Gen 2 OU?
+  expect_source: smogon#Clefable (gen2ou) — Mixed Attacker$
+  expect_answer: Leftovers
+  stratum: smogon_set
+  split: dev
+- question: Which Tera type is recommended for Araquanid's Sticky Web set in Gen 9 OU?
+  expect_source: smogon#Araquanid (gen9ou) — Sticky Web$
+  expect_answer: Ghost
+  stratum: smogon_set
+  split: holdout
+- question: What ability does Gliscor rely on in Gen 9 OU to perform its roles effectively, particularly
+    for Swords Dance sets?
+  expect_source: smogon#Gliscor (gen9ou)$
+  expect_answer: Terastallization
+  stratum: smogon_analysis
+  split: dev
+- question: Why is Venusaur considered mostly inferior to Meganium in Gen 2 OU?
+  expect_source: smogon#Venusaur (gen2ou)$
+  expect_answer: typing
+  stratum: smogon_analysis
+  split: holdout
+- question: In Gen 2 OU, why can't Tentacruel use Swords Dance and Rapid Spin on the same set?
+  expect_source: smogon#Tentacruel (gen2ou)$
+  expect_answer: choose what they feel
+  stratum: smogon_analysis
+  split: dev
+- question: According to the Gen 2 OU analysis, why is Miltank considered one of the best Heal Bell users
+    in the game?
+  expect_source: smogon#Miltank (gen2ou)$
+  expect_answer: great bulk, Speed
+  stratum: smogon_analysis
+  split: holdout
+- question: According to the Gen 2 OU analysis, which Pokemon is cited as an example of a foe that can
+    2HKO Zapdos?
+  expect_source: smogon#Zapdos (gen2ou)$
+  expect_answer: Tyranitar
+  stratum: smogon_analysis
+  split: dev
+- question: What move allows Dragonite to function as a usable defensive Pokemon in Gen 2 OU?
+  expect_source: smogon#Dragonite (gen2ou)$
+  expect_answer: Haze
+  stratum: smogon_analysis
+  split: holdout
+- question: What two moves does the Gen 2 OU analysis mention Parasect can use to inflict status ailments?
+  expect_source: smogon#Parasect (gen2ou)$
+  expect_answer: Spore and Stun Spore
+  stratum: smogon_analysis
+  split: dev
+- question: In Gen 2 OU, what three types does Meganium resist that help it function as a supporter?
+  expect_source: smogon#Meganium (gen2ou)$
+  expect_answer: Electric, Water, and Ground
+  stratum: smogon_analysis
+  split: holdout
+- question: What item does Skarmory rely on for healing in Gen 2 OU due to a lack of recovery options?
+  expect_source: smogon#Skarmory (gen2ou)$
+  expect_answer: Leftovers
+  stratum: smogon_analysis
+  split: dev
+- question: Which move does the Gen 2 OU analysis say Vileplume has that Venusaur does not?
+  expect_source: smogon#Vileplume (gen2ou)$
+  expect_answer: Sludge Bomb
+  stratum: smogon_analysis
+  split: holdout
+- question: What limitation does the Gen 2 OU analysis point out regarding Togetic's ability to tank?
+  expect_source: smogon#Togetic (gen2ou)$
+  expect_answer: lacks the proper moves
+  stratum: smogon_analysis
+  split: dev
+- question: Which two Steel-type Pokemon should a player plan to dismantle before using Tauros effectively
+    in Gen 2 OU?
+  expect_source: smogon#Tauros (gen2ou)$
+  expect_answer: Skarmory and Forretress
+  stratum: smogon_analysis
+  split: holdout
+- question: Why did Raichu's popularity in Gen 2 OU decline over time?
+  expect_source: smogon#Raichu (gen2ou)$
+  expect_answer: simply too fragile
+  stratum: smogon_analysis
+  split: dev
+- question: In Gen 9 OU, which Fighting- and Fairy-type Pokemon can switch in on Samurott-Hisui with minimal
+    risk?
+  expect_source: smogon#Samurott-Hisui (gen9ou)$
+  expect_answer: Zamazenta, Iron Valiant, and Primarina
+  stratum: smogon_analysis
+  split: holdout
+- question: Which move in Gen 2 OU allows Vaporeon to boost its Special Attack stat and become a legitimate
+    special sweeper?
+  expect_source: smogon#Vaporeon (gen2ou)$
+  expect_answer: Growth
+  stratum: smogon_analysis
+  split: dev
+- question: What does the Gen 2 OU analysis say about using Beedrill in competitive play?
+  expect_source: smogon#Beedrill (gen2ou)$
+  expect_answer: utterly useless
+  stratum: smogon_analysis
+  split: holdout
+- question: In Gen 2 OU, which specific move allows Porygon2 to effectively hit Ground-type switch-ins?
+  expect_source: smogon#Porygon2 (gen2ou)$
+  expect_answer: Ice Beam
+  stratum: smogon_analysis
+  split: dev
+- question: In Gen 2 OU, Sandslash is described as the fastest pure Ground-type after which other Pokemon?
+  expect_source: smogon#Sandslash (gen2ou)$
+  expect_answer: Dugtrio
+  stratum: smogon_analysis
+  split: holdout
+- question: According to the Gen 2 OU analysis, what move allows Marowak to instantly reach the 999 Attack
+    cap?
+  expect_source: smogon#Marowak (gen2ou)$
+  expect_answer: Swords Dance
+  stratum: smogon_analysis
+  split: dev
+- question: In Gen 2 OU, what is the main accuracy issue associated with Machamp using Cross Chop?
+  expect_source: smogon#Machamp (gen2ou)$
+  expect_answer: 80% accuracy
+  stratum: smogon_analysis
+  split: holdout
