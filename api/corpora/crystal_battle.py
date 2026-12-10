@@ -9,23 +9,57 @@ Set CRYSTAL_BATTLE_PATH in .env. Robust to missing files (only yields what it fi
 """
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from config import settings
 from . import monotype_data as md
 from .ou_data import _cc_encounters, _cc_score
 
 
-def _top(d: dict, denom: float, n: int = 8, min_pct: float = 3.0):
+# chaos keys that stand for "none": an empty move slot, no ability (Gen 2 has none) and
+# no Tera type (Gen 2 again). They used to be printed as facts: "Abilities: noability
+# (100%)", "Tera Types: nothing (100%)".
+_ABSENT = {"", "nothing", "noability"}
+
+
+@lru_cache(maxsize=1)
+def _display_names() -> dict[str, dict[str, str]]:
+    """Showdown id -> display name for the attributes the chaos files key by id
+    ("suckerpunch" -> "Sucker Punch"), from the PokeAPI tables the tools already load.
+    Empty when there is no PokeAPI checkout, which leaves the ids as they are."""
+    try:
+        import tools  # deferred: tools imports this package
+        d = tools._data()
+    except OSError:
+        return {}
+    return {"Moves": d["moves_by_id"], "Items": d["items_by_id"],
+            "Abilities": d["abilities_by_id"]}
+
+
+def _name(key: str, raw: str) -> str:
+    """One chaos id as a reader would write it. A question says "Sucker Punch"; the id
+    "suckerpunch" is one unknown word to the keyword search, the embedder and the
+    cross-encoder, and the narrator either echoed it or had to translate."""
+    if key == "Items" and raw == "nothing":
+        return "no item"
+    if key == "Tera Types":
+        return raw.capitalize()
+    return _display_names().get(key, {}).get(raw, raw)
+
+
+def _top(d: dict, denom: float, n: int = 8, min_pct: float = 3.0, key: str = "") -> list[str]:
     """Sort a {name: weight} dict to a 'name (xx%)' list, conventional Smogon normalization."""
     if not d or denom <= 0:
         return []
     ranked = sorted(d.items(), key=lambda kv: kv[1], reverse=True)
-    out = []
+    out: list[str] = []
     for name, w in ranked:
         pct = 100.0 * w / denom
         if pct < min_pct:
             break
-        out.append(f"{name} ({pct:.0f}%)")
+        if name in _ABSENT and not (key == "Items" and name == "nothing"):
+            continue
+        out.append(f"{_name(key, name)} ({pct:.0f}%)")
         if len(out) >= n:
             break
     return out
@@ -49,7 +83,7 @@ def _species_doc(name: str, s: dict, fmt: str, types: dict):
         ("Tera Types", "Tera Types", raw),
         ("Common teammates", "Teammates", raw),
     ]:
-        vals = _top(s.get(key, {}), denom)
+        vals = _top(s.get(key, {}), denom, key=key)
         if vals:
             lines.append(f"{label}: {', '.join(vals)}.")
     # Checks and Counters: ranked by the share of matchups where that Pokemon KOed this
