@@ -1,7 +1,9 @@
 """The anchor check (api/verify.py): numbers and known names in a cited sentence must be
-in a passage it cites. No database, GPU or Ollama.
+in a passage it cites. And how the judge's verdict is attached to it, with the judge
+itself replaced by a stand-in. No database, GPU or Ollama.
 Run:  .venv/bin/pytest tests/test_verify.py
 """
+import asyncio
 import sys
 from pathlib import Path
 
@@ -51,3 +53,51 @@ def test_unicode_fractions_and_question_anchors() -> None:
 def test_uncited_sentences_are_not_checked_and_lowercase_words_are_not_names() -> None:
     assert verify.check("I don't know based on the available sources.", [USAGE]) == []
     assert _missing("Kingambit holds leftovers on the rest of its sets [1].", [USAGE]) == [[]]
+
+
+# -------------------- The judge's verdict beside the anchors --------------------
+
+SPEED = {"content": "Garchomp has a base Speed of 102. Heatran has a base Speed of 77."}
+
+
+def _checked(answer: str, passages: list[dict], judge) -> list[dict]:
+    return asyncio.run(verify.check_answer(answer, passages, "Who is faster?", judge_fn=judge))
+
+
+def test_judge_sees_the_sentence_its_cited_text_and_the_question() -> None:
+    seen: list[tuple[str, str, str]] = []
+
+    async def judge(client, sentence: str, cited: str, question: str) -> bool:
+        seen.append((sentence, cited, question))
+        return "Garchomp is faster" in sentence
+
+    rows = _checked("Garchomp is faster than Heatran [1]. Heatran is faster than Garchomp [1].",
+                    [SPEED], judge)
+    # every name and number is in the passage both times: only the judge tells them apart
+    assert [r["missing"] for r in rows] == [[], []]
+    assert [r["supported"] for r in rows] == [True, False]
+    assert seen[0] == ("Garchomp is faster than Heatran.", SPEED["content"], "Who is faster?")
+    assert [r["sentence"] for r in verify.flagged(rows)] == ["Heatran is faster than Garchomp."]
+
+
+def test_a_judge_that_fails_is_unknown_not_unsupported() -> None:
+    async def down(client, sentence: str, cited: str, question: str) -> bool:
+        raise RuntimeError("ollama is not answering")
+
+    rows = _checked("Garchomp is faster than Heatran [1].", [SPEED], down)
+    assert rows[0]["supported"] is None and verify.flagged(rows) == []
+
+
+def test_a_missing_anchor_is_flagged_whatever_the_judge_says() -> None:
+    async def lenient(client, sentence: str, cited: str, question: str) -> bool:
+        return True
+
+    rows = _checked("Dragapult is faster than Heatran [1].", [SPEED], lenient)
+    assert [r["missing"] for r in verify.flagged(rows)] == [["Dragapult"]]
+
+
+def test_nothing_cited_means_nothing_to_judge() -> None:
+    async def never(client, sentence: str, cited: str, question: str) -> bool:
+        raise AssertionError("the judge must not be asked")
+
+    assert _checked("I don't know based on the available sources.", [SPEED], never) == []

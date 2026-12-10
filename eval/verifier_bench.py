@@ -23,7 +23,9 @@ passed (lower is better), and milliseconds per sentence.
 
 Checkers:
   anchor            api/verify.py, deterministic
-  ollama:<model>    an Ollama chat model asked for {"supported": true|false}
+  judge             api/verify.py's judge as shipped: the narrator's model asked for
+                    {"supported": true|false} per sentence
+  ollama:<model>    the same prompt put to another Ollama chat model
   minicheck         Bespoke-MiniCheck through Ollama (`ollama pull bespoke-minicheck`),
                     which takes "Document: ... Claim: ..." and answers Yes or No
   lettuce           LettuceDetect (`pip install lettucedetect`), a span tagger; a
@@ -31,7 +33,7 @@ Checkers:
 
 Run:  python -m eval.verifier_bench --build              # answer the gold set, write the bench
       python -m eval.verifier_bench --recorrupt          # keep its real sentences, redo the copies
-      python -m eval.verifier_bench anchor minicheck ollama:qwen3.8:27b
+      python -m eval.verifier_bench anchor judge minicheck ollama:qwen3.8:27b
 """
 import argparse
 import asyncio
@@ -189,23 +191,11 @@ async def _anchor(row: dict[str, Any]) -> bool:
     return not verify.missing_anchors(row["sentence"], row["cited"] + " " + row["question"])
 
 
-_JUDGE = """You check one sentence from an answer against the source passages it cites. Decide whether the passages support everything the sentence states: every name, every number and the relation between them (who is faster, what resists what, which is higher). The sentence may reword the passages. It is not supported if it states something the passages do not say or say differently.
-
-Reply as JSON: {"supported": true} or {"supported": false}."""
-_JUDGE_SCHEMA: dict[str, Any] = {"type": "object", "required": ["supported"],
-                                 "properties": {"supported": {"type": "boolean"}}}
-
-
-def _ollama_judge(client: httpx.AsyncClient, model: str) -> Checker:
+def _ollama_judge(client: httpx.AsyncClient, model: str | None = None) -> Checker:
+    """api/verify.py's judge: as shipped (model None), or with another Ollama model."""
     async def check(row: dict[str, Any]) -> bool:
-        r = await client.post("/api/chat", json={
-            "model": model, "stream": False, "think": False, "format": _JUDGE_SCHEMA,
-            "options": {"temperature": 0, "seed": 0, "num_ctx": NUM_CTX},
-            "messages": [{"role": "system", "content": _JUDGE},
-                         {"role": "user", "content": f"Passages:\n{row['cited']}\n\n"
-                                                     f"Sentence: {row['sentence']}"}]})
-        r.raise_for_status()
-        return bool(json.loads(r.json()["message"]["content"]).get("supported"))
+        return await verify.judge(client, row["sentence"], row["cited"], row["question"],
+                                  model=model, num_ctx=NUM_CTX if model else None)
     return check
 
 
@@ -251,6 +241,7 @@ async def run(names: list[str], limit: int | None, save: Path | None) -> None:
     async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=300) as client:
         for name in names:
             checker = (_anchor if name == "anchor"
+                       else _ollama_judge(client) if name == "judge"
                        else _minicheck(client) if name == "minicheck"
                        else _lettuce() if name == "lettuce"
                        else _ollama_judge(client, name.removeprefix("ollama:")))
@@ -269,7 +260,7 @@ async def run(names: list[str], limit: int | None, save: Path | None) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Compare cited-sentence support checkers.")
-    ap.add_argument("checkers", nargs="*", help="anchor, minicheck, lettuce, ollama:<model>")
+    ap.add_argument("checkers", nargs="*", help="anchor, judge, minicheck, lettuce, ollama:<model>")
     ap.add_argument("--build", action="store_true", help="answer the gold set and write the bench")
     ap.add_argument("--recorrupt", action="store_true",
                     help="keep the bench's real sentences and regenerate the corrupted copies")

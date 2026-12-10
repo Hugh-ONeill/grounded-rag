@@ -15,13 +15,28 @@ in the passage). Its two flags were one formatting difference, since fixed, and 
 slip: an answer opening "In Gen 9 OU" on a move fact whose passages name no format.
 
 What it cannot see: a relation stated wrongly between things that are all present ("X is
-faster than Y" when the passage says the reverse).
+faster than Y" when the passage says the reverse). That is what the judge below is for.
+
+The judge is the narrator's own model asked one constrained question per cited sentence.
+Measured 2026-12-09 on eval/verifier_bench.py (237 real cited sentences and their
+corrupted copies): it supports 235 of the real ones and rejects 44 of 46 copies whose
+relation was reversed with every name and number kept, all of which the anchor check
+passes. Bespoke-MiniCheck 7B turned away 20 real sentences and LettuceDetect passed a
+third of the plain corruptions, so the purpose-built checkers lost to it. The two checks
+are run together: the anchor check catches every swapped name and number, at no cost, and
+the judge catches what is left.
 """
+import json
 import re
+from collections.abc import Awaitable, Callable
 from functools import lru_cache
 from typing import Any
 
+import httpx
+
 import names
+from config import settings
+from llm import options
 
 _CITE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 _FRACTIONS = str.maketrans({"¼": "1/4", "½": "1/2", "¾": "3/4", "⅛": "1/8", "⅓": "1/3",
@@ -96,3 +111,62 @@ def check(answer: str, passages: list[dict], question: str = "") -> list[dict[st
             rows.append({"sentence": text, "cites": cites,
                          "missing": missing_anchors(text, cited + " " + question)})
     return rows
+
+
+# ============================================================
+# THE JUDGE
+# ============================================================
+
+JUDGE_SYSTEM = """You check one sentence from an answer against the source passages it cites. Decide whether the passages support what the sentence states: every name, every number and the relation between them (who is faster, what resists what, which value belongs to which thing). The sentence may reword the passages.
+
+The answer was written for the question given. A way of referring to something that the sentence takes from the question ("its top counter", "the most used Pokemon") needs no support of its own; judge what the sentence says about it.
+
+It is not supported if it states something the passages do not say, or say differently, or if it contradicts itself.
+
+Reply as JSON: {"supported": true} or {"supported": false}."""
+JUDGE_SCHEMA: dict[str, Any] = {"type": "object", "required": ["supported"],
+                                "properties": {"supported": {"type": "boolean"}}}
+
+Judge = Callable[[httpx.AsyncClient, str, str, str], Awaitable[bool]]
+
+
+async def judge(client: httpx.AsyncClient, sentence: str, cited: str, question: str = "",
+                model: str | None = None, num_ctx: int | None = None) -> bool:
+    """Whether the cited text supports the sentence, by the narrator's model (or `model`).
+    Decoded under JUDGE_SCHEMA, so the reply is always one boolean. The options are the
+    narrator's own, context window included, so asking does not reload the model."""
+    r = await client.post("/api/chat", json={
+        "model": model or settings.llm_model, "stream": False, "think": False,
+        "format": JUDGE_SCHEMA,
+        "options": options(**({"num_ctx": num_ctx} if num_ctx else {})),
+        "messages": [{"role": "system", "content": JUDGE_SYSTEM},
+                     {"role": "user", "content": f"Question: {question}\n\nPassages:\n{cited}\n\n"
+                                                 f"Sentence: {sentence}"}]})
+    r.raise_for_status()
+    return bool(json.loads(r.json()["message"]["content"]).get("supported"))
+
+
+async def check_answer(answer: str, passages: list[dict], question: str = "",
+                       judge_fn: Judge | None = None) -> list[dict[str, Any]]:
+    """check(), plus the judge's verdict on each cited sentence as "supported": True,
+    False, or None when the judge could not be asked. A judge that is down must never
+    cost an answer, so its failure is "unknown", not "unsupported"."""
+    rows = check(answer, passages, question)
+    if not rows:
+        return rows
+    ask = judge_fn or judge
+    async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=60) as client:
+        for row in rows:
+            cited = "\n\n".join(passages[n - 1]["content"] for n in row["cites"]
+                                if 1 <= n <= len(passages))
+            try:
+                row["supported"] = await ask(client, row["sentence"], cited, question)
+            except Exception:
+                row["supported"] = None
+    return rows
+
+
+def flagged(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The sentences a reader should be told about: an anchor is missing from the cited
+    passages, or the judge found the sentence unsupported."""
+    return [r for r in rows if r["missing"] or r.get("supported") is False]
