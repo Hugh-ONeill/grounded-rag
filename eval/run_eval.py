@@ -23,6 +23,11 @@ Measures, over a set of gold questions:
                            Hit-rate@k is all-or-nothing and sits at 100%, so it cannot show
                            a ranking change that stays inside the top k; this row can.
                            Report only, not gating
+  - gate on answerable   : how many answerable questions and paraphrases /ask's refusal
+                           gate would turn away. The rows above score the passages and
+                           then call the narrator directly, which /ask only does once
+                           retrieve.passes_threshold agrees; a paraphrase can therefore
+                           count as a hit here and be refused in production. Report only
 
 Run:  python -m eval.run_eval
 Then paste the printed table into the README's Evaluation section.
@@ -172,6 +177,7 @@ async def main():
     calc_ok = calc_total = 0
     rank_canon: list[int | None] = []
     rank_para: list[int | None] = []
+    gate_no = gate_total = gate_no_para = gate_total_para = 0
 
     for item in questions:
         q = item["question"]
@@ -192,6 +198,10 @@ async def main():
                 ok = _src_hit(item, pp)
                 if _retrieved(pp):
                     rank_para.append(_gold_rank(item, pp))
+                gate_total_para += 1
+                if not passes_threshold(pp):
+                    gate_no_para += 1
+                    print(f"  the gate refuses an answerable paraphrase: {p!r}")
                 # A calculator paraphrase must also compute what its original computes.
                 # The source check alone passed "Heatran's Earthquake does 82-123 to
                 # Garchomp" for "Can Garchomp one-shot Heatran with Earthquake?".
@@ -223,6 +233,10 @@ async def main():
             continue
 
         hit = _src_hit(item, passages)
+        gate_total += 1
+        if not passes_threshold(passages):
+            gate_no += 1
+            print(f"  the gate refuses an answerable question: {item['question']!r}")
         if item.get("history"):
             fu_total += 1
             fu_hits += hit
@@ -293,6 +307,8 @@ async def main():
     print(f"| Anchor support (cited sentences) | {pct(anchor_ok, anchor_total)} ({anchor_ok}/{anchor_total}) |")
     print(f"| Gold rank in the final passages, retrieval-routed (report only) | "
           f"questions: {_rank_summary(rank_canon)}; paraphrases: {_rank_summary(rank_para)} |")
+    print(f"| Answerable questions the gate refuses (report only) | "
+          f"questions: {gate_no}/{gate_total}; paraphrases: {gate_no_para}/{gate_total_para} |")
     print(f"| Calculator paraphrases computing their original's calculation (report only) | {pct(calc_ok, calc_total)} ({calc_ok}/{calc_total}) |")
 
     if (hits < answerable or fu_hits < fu_total or refuse_ok < refuse_total
