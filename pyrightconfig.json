@@ -1,5 +1,5 @@
 {
-  "include": ["api", "eval", "tests"],
+  "include": ["api", "eval", "tests", "reranker"],
   "venvPath": ".",
   "venv": ".venv",
   "extraPaths": ["api", "."]

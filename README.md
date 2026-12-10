@@ -476,6 +476,45 @@ Names are validated on the server: a typo or nickname resolves, anything else is
 that lists close matches, never an empty result. Empty optional arguments count as unset, and
 argument keys have no spaces. The server binds to localhost and has no authentication.
 
+## Tuned reranker
+
+The stock cross-encoder was trained on web search queries, and on this corpus it needs a
+patch: a bonus for passages whose title carries one of the question's rare terms, without
+which six gold questions lose their source. `reranker/` builds a copy fine-tuned on the
+corpus itself. Switched on, it orders the final passages, and the stock model with its
+bonus fills two reserved slots and keeps scoring the refusal gate.
+
+| Questions answered by retrieval | Stock model: source first, MRR | Tuned model leading |
+|---|---|---|
+| Gold, 56 | 47, 0.905 | 51, 0.946 |
+| Paraphrases, 143 | 112, 0.863 | 121, 0.905 |
+| Unnamed entities, 26 | 18, 0.788 | 23, 0.923 |
+| Blind set, held-out half, 155 | 128, 0.897 | 148, 0.976 |
+
+The gold source stays in the final eight for every gold question and paraphrase; one
+unnamed description loses it and two held-out blind questions gain it. Answers do not
+change: the blind set is answered correctly 312 times out of 320 either way, because the
+narrator already found the answer when its passage was anywhere in the eight. What
+changes is which passage comes first, which matters to clients of `/retrieve` and to what
+a citation points at. The blind questions were written the way the training questions
+were (by another model, from other documents), so the first three rows are the cleaner
+evidence. It adds about 30 ms to retrieval.
+
+```bash
+python -m reranker.gen_questions      # the narrator model writes a question per sampled passage; about an hour
+python -m reranker.mine_negatives     # hard negatives from the live retrieval pool
+pip install -e './api[rerank]'        # datasets and accelerate, for the trainer only
+CUDA_VISIBLE_DEVICES=0 python -m reranker.fit
+```
+
+No training passage comes from a document an eval question is scored against. To switch
+the result on, set `RERANK_ORDER_MODEL` to the saved model and `RERANK_ORDER_DTYPE=float16`
+in `.env`, then run `python -m eval.gate_fit`: the gate reads the stock model's score of
+whatever comes first, so a new ordering needs the threshold looked at again, and that
+command shows what each threshold would refuse over every answerable and no-answer
+question. The model is a local file. The numbers in the Evaluation section were measured
+with the stock model alone.
+
 ## Run it
 
 ```bash

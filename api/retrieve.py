@@ -9,6 +9,7 @@ gives the refusal gate a signal that stays comparable as the corpus grows.
 import asyncio
 import math
 import re
+from pathlib import Path
 from typing import Any, LiteralString, cast
 from collections.abc import Callable
 from db import pooled
@@ -382,7 +383,9 @@ def _get_reranker(model: str, dtype: str) -> Any:
         import torch
         torch_dtype = {"float32": torch.float32, "float16": torch.float16,
                        "bfloat16": torch.bfloat16}[dtype]
-        _rerankers[(model, dtype)] = CrossEncoder(model, model_kwargs={"torch_dtype": torch_dtype})
+        # a local model (the tuned one, see reranker/) is given as a path; "~" is allowed
+        name = str(Path(model).expanduser()) if model.startswith(("~", "/", ".")) else model
+        _rerankers[(model, dtype)] = CrossEncoder(name, model_kwargs={"torch_dtype": torch_dtype})
     return _rerankers[(model, dtype)]
 
 
