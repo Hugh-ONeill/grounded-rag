@@ -94,7 +94,16 @@ class Settings(BaseSettings):
     # the Gen 2 and Gen 9 rankings, so the no-answer band (0 to 1.000) covers the whole
     # answerable band (0.593 to 1.0) and no threshold separates them. Those 14 were all
     # refused by the generator's grounding prompt. Keep this as a cheap pre-filter.
-    min_rerank_score: float = 0.08
+    # Re-fit 2026-12-10 with eval/gate_fit.py over every question there is (538 answerable
+    # and 34 no-answer reach the gate), after the final ordering changed twice. With a
+    # tuned ordering model leading (rerank_order_model), the lowest answerable question
+    # scores 0.091 on this signal and the next 0.260; at 0.05 none of the 538 is refused
+    # and 20 of the 34 no-answer questions are, at the old 0.08 it is 0 and 21 with only
+    # 0.011 of room under an answerable question. Under the stock ordering alone, one
+    # answerable paraphrase sits at 0.038 and is refused at either value. A question the
+    # gate lets through wrongly costs one generation, which the narrator refuses; one it
+    # refuses wrongly is a wrong answer, so the threshold leans low.
+    min_rerank_score: float = 0.05
     # Added to a passage's rerank LOGIT when its title contains one of the question's
     # rare (IDF-selected) lexemes: entity-titled docs must outrank generic definitional
     # prose about the question's other nouns. In logits since 2026-12-09 (it was 0.35 on
