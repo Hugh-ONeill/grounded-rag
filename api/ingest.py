@@ -7,8 +7,8 @@ in one transaction once all its embeddings are ready; other corpora are untouche
 Chunks whose text and embedding model are unchanged reuse their stored vectors, so a
 re-ingest only embeds what changed.
 
-Chunking is intentionally simple (char window + overlap). Improving it (semantic / structural
-chunking) is a documented enhancement — note your choice in the README.
+Chunking is intentionally simple (char window + overlap, cut between words). Improving it
+(semantic / structural chunking) is a documented enhancement — note your choice in the README.
 """
 import asyncio
 import sys
@@ -19,9 +19,42 @@ from corpora import load_corpus
 from corpora.base import SECTION_BREAK
 
 
+def _window_end(section: str, start: int, size: int) -> int:
+    """Where the window that opens at `start` closes: `size` characters on, pulled back
+    to the last whitespace when that would split a word. Unbroken runs (no whitespace in
+    the window's second half) are cut where they fall, as before."""
+    end = start + size
+    if end >= len(section):
+        return len(section)
+    if section[end].isspace() or section[end - 1].isspace():
+        return end   # already between words
+    for i in range(end - 1, start + size // 2, -1):
+        if section[i].isspace():
+            return i
+    return end
+
+
+def _next_start(section: str, end: int, overlap: int) -> int:
+    """Where the next window opens: `overlap` characters before the last one closed,
+    pushed forward to the start of a word so the repeated text does not begin mid-word."""
+    start = end - overlap
+    if section[start - 1].isspace() or section[start].isspace():
+        return start
+    for i in range(start, end):
+        if section[i].isspace():
+            return i + 1
+    return start
+
+
 def chunk_text(text: str, size: int, overlap: int) -> list[str]:
-    """Character window + overlap, applied independently to each SECTION_BREAK section.
-    A document with no breaks chunks exactly as before."""
+    """Character window + overlap, applied independently to each SECTION_BREAK section,
+    with both edges of a window moved to a word boundary.
+
+    The edges used to fall wherever the count landed: about 5,400 of 8,400 window
+    boundaries split a word (2026-12-09), which put fragments like "th Nuzzle" and "ames"
+    in passages and in the keyword index, and cut "Dragapult" to "Dragapul" at a chunk
+    edge so that the typo looked like a corpus word (see names._absent). A window is at
+    most `size` characters; the overlap is `overlap` or a few characters less."""
     out: list[str] = []
     for section in text.split(SECTION_BREAK):
         section = section.strip()
@@ -32,15 +65,16 @@ def chunk_text(text: str, size: int, overlap: int) -> list[str]:
             continue
         start = 0
         while start < len(section):
-            out.append(section[start:start + size])
+            end = _window_end(section, start, size)
+            out.append(section[start:end].strip())
             # This window reached the end of the section, so stop. Stepping on would
             # start the next window inside this one and emit its last `overlap`
             # characters or fewer again as a chunk of their own: 508 of 25,322 chunks
             # were such tails ("... (continued): ames."), in the candidate pool for 124
             # of 225 retrieval questions and in the final top 8 for 8 (2026-12-09).
-            if start + size >= len(section):
+            if end >= len(section):
                 break
-            start += size - overlap
+            start = max(_next_start(section, end, overlap), start + 1)
     return out
 
 

@@ -1,8 +1,10 @@
-"""Chunking (api/ingest.py): windows cover each section once, overlapping, with no extra tail.
+"""Chunking (api/ingest.py): windows cover each section once, overlapping, with no extra
+tail, and are cut between words.
 
 No database, no GPU.
 Run:  .venv/bin/pytest tests/test_ingest.py
 """
+import re
 import sys
 from pathlib import Path
 
@@ -53,3 +55,53 @@ def test_sections_are_windowed_independently() -> None:
     head, body = "identity block", _text(1650)
     chunks = chunk_text(head + SECTION_BREAK + body, SIZE, OVERLAP)
     assert chunks == [head, body[:SIZE], body[STEP:]]
+
+
+# -------------------- Word boundaries --------------------
+
+
+def _prose(words: int) -> str:
+    """Numbered words of mixed length, so a split word cannot pass for a whole one."""
+    return " ".join(f"{'w' * (1 + i % 9)}{i:04d}" for i in range(words))
+
+
+_WORD = re.compile(r"(w+)(\d{4})")
+
+
+def _numbers(chunk: str) -> list[int]:
+    """The word numbers in a chunk; fails if any token is not a whole word."""
+    out = []
+    for token in chunk.split():
+        m = _WORD.fullmatch(token)
+        assert m and len(m.group(1)) == 1 + int(m.group(2)) % 9, f"split word: {token!r}"
+        out.append(int(m.group(2)))
+    return out
+
+
+@pytest.mark.parametrize("words", [120, 173, 400, 1000])
+def test_windows_are_cut_between_words(words: int) -> None:
+    text = _prose(words)
+    chunks = chunk_text(text, SIZE, OVERLAP)
+    assert len(chunks) > 1
+    seen: list[int] = []
+    for prev, chunk in zip([None, *chunks], chunks):
+        assert len(chunk) <= SIZE
+        assert chunk == chunk.strip()
+        nums = _numbers(chunk)
+        assert nums == list(range(nums[0], nums[-1] + 1))      # consecutive, none dropped
+        if prev is not None:
+            last = _numbers(prev)[-1]
+            assert nums[0] <= last, "windows must overlap"
+            assert last < nums[-1], "each window must add words"
+            # the repeated text is close to the overlap asked for, never much more
+            repeated = len(" ".join(f"{'w' * (1 + i % 9)}{i:04d}" for i in range(nums[0], last + 1)))
+            assert OVERLAP - 20 <= repeated <= OVERLAP
+        seen += nums
+    assert sorted(set(seen)) == list(range(words))             # nothing lost
+
+
+def test_newlines_count_as_word_boundaries() -> None:
+    text = "\n".join(f"line{i:04d} " + "x" * 40 for i in range(60))
+    for chunk in chunk_text(text, SIZE, OVERLAP):
+        for token in chunk.split():
+            assert re.fullmatch(r"line\d{4}|x{40}", token), f"split word: {token!r}"
