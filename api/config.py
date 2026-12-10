@@ -120,6 +120,12 @@ class Settings(BaseSettings):
     fill_schema: bool = False
     multistep_classifier: bool = True
 
+    # After an answer has streamed, check every cited sentence against the passages it
+    # cites (verify.check_answer: the anchor check, then the narrator's own model as a
+    # judge) and send what fails as a `checks` event. The answer is never rewritten or
+    # held back: the event arrives after the last token, about 0.2 s per cited sentence.
+    post_answer_check: bool = True
+
     # HNSW search breadth for the vector leg (pgvector hnsw.ef_search; raised to the
     # LIMIT when that is larger). 1000 is pgvector's maximum and the smallest value
     # whose top 8 matched exact search on every eval question; see the comment in

@@ -19,6 +19,7 @@ from names import resolve_names
 from router import route, find_entity_names
 import mcp_server
 import tools
+import verify
 from llm import condense_question
 from pipeline import answer_events
 
@@ -141,6 +142,8 @@ async def ask(req: AskRequest):
     First event (follow-ups only): the standalone rewrite of the question.
     Then: the retrieved sources (so the UI can render citation chips).
     Then: answer tokens. If retrieval is too weak, we refuse instead of hallucinating.
+    Last, before `done`: `checks`, the cited sentences that the passages they cite do
+    not support (see verify.check_answer). The text already sent is not changed.
     """
     question = req.question
     if req.history:
@@ -183,6 +186,17 @@ async def ask(req: AskRequest):
                 yield f"event: sources\ndata: {json.dumps(cited + extra)}\n\n"
         except Exception:
             pass
+        # post-answer check: every cited sentence against the passages it cites. It
+        # runs after the answer is on screen and only reports; a check that fails to
+        # run sends nothing.
+        answer = "".join(parts)
+        if settings.post_answer_check and not answer.lstrip().lower().startswith("i don't know"):
+            try:
+                rows = await verify.check_answer(answer, cited, question)
+                yield ("event: checks\n"
+                       f"data: {json.dumps({'checked': len(rows), 'flagged': verify.flagged(rows)})}\n\n")
+            except Exception:
+                pass
         yield "event: done\ndata: {}\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream")

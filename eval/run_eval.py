@@ -23,6 +23,12 @@ Measures, over a set of gold questions:
                            Hit-rate@k is all-or-nothing and sits at 100%, so it cannot show
                            a ranking change that stays inside the top k; this row can.
                            Report only, not gating
+  - judge support        : the same cited sentences put to verify.judge, the narrator's
+                           own model asked whether the cited passages support the
+                           sentence. It sees what the anchor check cannot: a relation
+                           stated the wrong way round with every name and number present.
+                           Report only: a judge is a model, and one disagreement should
+                           be read, not fail a push
   - gate on answerable   : how many answerable questions and paraphrases /ask's refusal
                            gate would turn away. The rows above score the passages and
                            then call the narrator directly, which /ask only does once
@@ -174,6 +180,7 @@ async def main():
     answerable = fu_hits = fu_total = leaks = para_hits = para_total = 0
     cite_ok = cite_total = 0
     anchor_ok = anchor_total = 0
+    judge_ok = judge_total = 0
     calc_ok = calc_total = 0
     rank_canon: list[int | None] = []
     rank_para: list[int | None] = []
@@ -262,13 +269,20 @@ async def main():
                     print(f"  citation miss: {item['question']!r}: {problem}")
             # anchor support: every number and known name in a cited sentence must be
             # in a passage that sentence cites (verify.py).
-            for row in verify.check(raw_ans, passages, q):
+            for row in await verify.check_answer(raw_ans, passages, q):
                 anchor_total += 1
                 if row["missing"]:
                     print(f"  unsupported anchor {row['missing']} in answer to "
                           f"{item['question']!r}: {row['sentence'][:110]!r}")
                 else:
                     anchor_ok += 1
+                if row["supported"] is not None:
+                    judge_total += 1
+                    if row["supported"]:
+                        judge_ok += 1
+                    else:
+                        print(f"  the judge does not find support for a sentence in the answer to "
+                              f"{item['question']!r}: {row['sentence'][:160]!r}")
             missing = _missing_keywords(raw_ans, kws)
             if not missing:
                 faith += 1
@@ -305,6 +319,7 @@ async def main():
           f"{refuse_gate} gate, {refuse_ok - refuse_gate} generator) |")
     print(f"| Ungrounded entity mentions | {leaks} (over {faith_total} generated answers) |")
     print(f"| Anchor support (cited sentences) | {pct(anchor_ok, anchor_total)} ({anchor_ok}/{anchor_total}) |")
+    print(f"| Judge support (cited sentences, report only) | {pct(judge_ok, judge_total)} ({judge_ok}/{judge_total}) |")
     print(f"| Gold rank in the final passages, retrieval-routed (report only) | "
           f"questions: {_rank_summary(rank_canon)}; paraphrases: {_rank_summary(rank_para)} |")
     print(f"| Answerable questions the gate refuses (report only) | "
