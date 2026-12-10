@@ -17,12 +17,16 @@ The benchmark is built from the gold set's own answers:
              faster than X"), two numbers swapped between the things they belong to
              ("Leftovers (45%), Black Glasses (23%)" -> "(23%) ... (45%)"), or a
              comparative flipped ("faster" -> "slower", "resists" -> "is weak to")
+  misspelled : a copy with one known name miscopied by a letter or two ("Kingabit",
+             "Garhcomp"). The result is no known name, so the anchor check has nothing
+             to look up and passes it
 
 Reported per checker: real sentences supported (higher is better), corrupted copies
 passed (lower is better), and milliseconds per sentence.
 
 Checkers:
-  anchor            api/verify.py, deterministic
+  anchor            api/verify.py's anchor check, deterministic
+  spelling          api/verify.py's miscopied-name check, deterministic (reads Postgres)
   judge             api/verify.py's judge as shipped: the narrator's model asked for
                     {"supported": true|false} per sentence
   ollama:<model>    the same prompt put to another Ollama chat model
@@ -57,6 +61,7 @@ BENCH = Path("~/.cache/grounded-rag/verify/bench.json").expanduser()
 NUM_CTX = 8192   # a sentence can cite several 900-character passages
 
 Checker = Callable[[dict[str, Any]], Awaitable[bool]]
+KINDS = ("real", "number", "entity", "relation", "misspelled")
 
 # ============================================================
 # BUILDING THE BENCHMARK
@@ -99,6 +104,22 @@ def _entity(sentence: str, cited: str, rng: random.Random) -> str | None:
     pool = [n for n in verify._entity_names()
             if len(n.split()) == len(old.split()) and verify._squash(n) not in have]
     return sentence.replace(old, rng.choice(pool)) if pool else None
+
+
+def _misspell(sentence: str, cited: str, rng: random.Random) -> str | None:
+    """One known name of 6+ letters with an interior letter dropped or two swapped, so
+    that what is left is not a name and is not in the cited text."""
+    known = {verify._squash(n) for n in verify._entity_names()}
+    for name in rng.sample(verify._names_in(sentence), k=len(verify._names_in(sentence))):
+        word = max(name.split(), key=len)
+        if len(word) < 6 or not word.isalpha():
+            continue
+        i = rng.randrange(1, len(word) - 2)
+        for bad in (word[:i] + word[i + 1:], word[:i] + word[i + 1] + word[i] + word[i + 2:]):
+            if bad != word and verify._squash(bad) not in known \
+                    and verify._squash(bad) not in verify._squash(cited):
+                return sentence.replace(word, bad, 1)
+    return None
 
 
 def _swap(text: str, i: int, a: str, j: int, b: str) -> str:
@@ -144,7 +165,8 @@ def _corrupt(real: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rows.append({**base, "kind": "real", "sentence": r["sentence"]})
         for kind, text in (("number", _number(r["sentence"], r["cited"], rng)),
                            ("entity", _entity(r["sentence"], r["cited"], rng)),
-                           ("relation", _relation(r["sentence"]))):
+                           ("relation", _relation(r["sentence"])),
+                           ("misspelled", _misspell(r["sentence"], r["cited"], rng))):
             if text and text != r["sentence"]:
                 rows.append({**base, "kind": kind, "sentence": text, "from": r["sentence"]})
     return rows
@@ -153,7 +175,7 @@ def _corrupt(real: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _write(rows: list[dict[str, Any]]) -> None:
     BENCH.parent.mkdir(parents=True, exist_ok=True)
     BENCH.write_text(json.dumps(rows, indent=1))
-    counts = {k: sum(r["kind"] == k for r in rows) for k in ("real", "number", "entity", "relation")}
+    counts = {k: sum(r["kind"] == k for r in rows) for k in KINDS}
     print(f"wrote {len(rows)} rows to {BENCH}: {counts}")
 
 
@@ -189,6 +211,10 @@ async def build() -> None:
 
 async def _anchor(row: dict[str, Any]) -> bool:
     return not verify.missing_anchors(row["sentence"], row["cited"] + " " + row["question"])
+
+
+async def _spelling(row: dict[str, Any]) -> bool:
+    return not await asyncio.to_thread(verify.misspelled, row["sentence"], row["cited"], row["question"])
 
 
 def _ollama_judge(client: httpx.AsyncClient, model: str | None = None) -> Checker:
@@ -232,15 +258,16 @@ async def run(names: list[str], limit: int | None, save: Path | None) -> None:
     rows: list[dict[str, Any]] = json.loads(BENCH.read_text())
     if limit:
         rows = rows[:limit]
-    kinds = ("real", "number", "entity", "relation")
+    kinds = KINDS
     counts = {k: sum(r["kind"] == k for r in rows) for k in kinds}
     print(f"{len(rows)} rows: {counts}\n")
-    print("| Checker | Real supported | Number passed | Entity passed | Relation passed | ms per sentence |")
-    print("|---|---|---|---|---|---|")
+    print("| Checker | Real supported | Number passed | Entity passed | Relation passed | Misspelled passed | ms per sentence |")
+    print("|---|---|---|---|---|---|---|")
     verdicts: dict[str, list[bool]] = {}
     async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=300) as client:
         for name in names:
             checker = (_anchor if name == "anchor"
+                       else _spelling if name == "spelling"
                        else _ollama_judge(client) if name == "judge"
                        else _minicheck(client) if name == "minicheck"
                        else _lettuce() if name == "lettuce"
@@ -260,7 +287,7 @@ async def run(names: list[str], limit: int | None, save: Path | None) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Compare cited-sentence support checkers.")
-    ap.add_argument("checkers", nargs="*", help="anchor, judge, minicheck, lettuce, ollama:<model>")
+    ap.add_argument("checkers", nargs="*", help="anchor, spelling, judge, minicheck, lettuce, ollama:<model>")
     ap.add_argument("--build", action="store_true", help="answer the gold set and write the bench")
     ap.add_argument("--recorrupt", action="store_true",
                     help="keep the bench's real sentences and regenerate the corrupted copies")

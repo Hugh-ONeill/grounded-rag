@@ -104,6 +104,9 @@ export default function App() {
                       <li key={j}>
                         {f.sentence}
                         {f.missing.length > 0 && <> (not in the cited passage: {f.missing.join(", ")})</>}
+                        {(f.misspelled ?? []).map(([written, meant], k) => (
+                          <span key={k}> (the passage has {meant}, not {written})</span>
+                        ))}
                       </li>
                     ))}
                   </ul>

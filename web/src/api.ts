@@ -20,6 +20,7 @@ export interface FlaggedSentence {
   sentence: string;
   cites: number[];
   missing: string[];
+  misspelled?: [string, string][]; // [as written, as the cited passage has it]
   supported: boolean | null;
 }
 

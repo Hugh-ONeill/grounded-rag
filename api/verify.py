@@ -114,6 +114,54 @@ def check(answer: str, passages: list[dict], question: str = "") -> list[dict[st
 
 
 # ============================================================
+# MISSPELLED NAMES
+# ============================================================
+
+# A name the narrator copies wrongly is in no table of known names, so the anchor check
+# has nothing to look up: "Ursuna-B" for the passage's "Ursaluna-B" passed every check
+# (2026-12-09). The passage itself is the reference here: a capitalized word in the
+# sentence that is not in the cited text, is not a word the corpus uses anywhere, and is
+# one or two edits from exactly one capitalized word that IS in the cited text.
+_WORD = re.compile(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]*[A-Za-zÀ-ÿ]")
+
+
+def _capitalized(text: str) -> dict[str, str]:
+    """Folded -> as written, for the capitalized words of 5+ letters in the text."""
+    out: dict[str, str] = {}
+    for w in _WORD.findall(text):
+        w = re.sub(r"['’]s$", "", w)
+        if len(w) >= 5 and w[0].isupper():
+            out.setdefault(names._fold(w), w)
+    return out
+
+
+def misspelled(sentence: str, cited_text: str, question: str = "") -> list[tuple[str, str]]:
+    """(as written, as the cited passage has it) for each name in the sentence that
+    looks like a miscopy of one in the passages it cites. Reads Postgres for the
+    corpus-presence test, as name repair does."""
+    theirs = _capitalized(cited_text + " " + question)
+    have = {names._fold(w) for w in re.findall(r"[A-Za-zÀ-ÿ'’-]+", cited_text + " " + question)}
+    cands = {f: w for f, w in _capitalized(sentence).items()
+             if f not in have and f not in theirs}
+    if not cands or not theirs:
+        return []
+    # a word the corpus uses is a word, not a miscopy; a hyphenated one counts as used
+    # only if every part is ("ursuna-b": "ursuna" is nowhere)
+    parts = {f: [p for p in f.replace("’", "'").split("-") if len(p) >= 4] or [f] for f in cands}
+    absent = names._absent(sorted({p for ps in parts.values() for p in ps}))
+    out: list[tuple[str, str]] = []
+    for f, written in cands.items():
+        if not any(p in absent for p in parts[f]):
+            continue
+        near = [w for g, w in theirs.items()
+                if g != f + "s" and f != g + "s"          # a plural is not a miscopy
+                and names._osa(f, g, 2) <= min(2, max(1, len(g) // 4))]
+        if len(near) == 1:
+            out.append((written, near[0]))
+    return out
+
+
+# ============================================================
 # THE JUDGE
 # ============================================================
 
@@ -148,9 +196,10 @@ async def judge(client: httpx.AsyncClient, sentence: str, cited: str, question: 
 
 async def check_answer(answer: str, passages: list[dict], question: str = "",
                        judge_fn: Judge | None = None) -> list[dict[str, Any]]:
-    """check(), plus the judge's verdict on each cited sentence as "supported": True,
-    False, or None when the judge could not be asked. A judge that is down must never
-    cost an answer, so its failure is "unknown", not "unsupported"."""
+    """check(), plus for each cited sentence the names it miscopied ("misspelled":
+    (written, meant) pairs) and the judge's verdict ("supported": True, False, or None
+    when the judge could not be asked). A judge or a database that is down must never
+    cost an answer, so their failure is "unknown" and "none found", not "unsupported"."""
     rows = check(answer, passages, question)
     if not rows:
         return rows
@@ -160,6 +209,10 @@ async def check_answer(answer: str, passages: list[dict], question: str = "",
             cited = "\n\n".join(passages[n - 1]["content"] for n in row["cites"]
                                 if 1 <= n <= len(passages))
             try:
+                row["misspelled"] = misspelled(row["sentence"], cited, question)
+            except Exception:
+                row["misspelled"] = []
+            try:
                 row["supported"] = await ask(client, row["sentence"], cited, question)
             except Exception:
                 row["supported"] = None
@@ -168,5 +221,6 @@ async def check_answer(answer: str, passages: list[dict], question: str = "",
 
 def flagged(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The sentences a reader should be told about: an anchor is missing from the cited
-    passages, or the judge found the sentence unsupported."""
-    return [r for r in rows if r["missing"] or r.get("supported") is False]
+    passages, a name is miscopied, or the judge found the sentence unsupported."""
+    return [r for r in rows
+            if r["missing"] or r.get("misspelled") or r.get("supported") is False]
