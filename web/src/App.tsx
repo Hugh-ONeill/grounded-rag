@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ask, Source, Turn } from "./api";
+import { ask, Checks, Source, Turn } from "./api";
 
 // Minimal but functional chat UI: a running transcript with per-answer cited
 // sources. Follow-ups are resolved server-side from the transcript we send along
@@ -10,6 +10,7 @@ interface Msg {
   content: string;
   sources?: Source[];
   standalone?: string; // the rewrite of the PRECEDING user question, when one happened
+  checks?: Checks; // arrives after the answer: cited sentences its sources do not support
 }
 
 export default function App() {
@@ -38,7 +39,8 @@ export default function App() {
         history,
         (s) => patchLast((m) => ({ ...m, sources: s })),
         (t) => patchLast((m) => ({ ...m, content: m.content + t })),
-        (standalone) => patchLast((m) => ({ ...m, standalone }))
+        (standalone) => patchLast((m) => ({ ...m, standalone })),
+        (checks) => patchLast((m) => ({ ...m, checks }))
       );
     } finally {
       setBusy(false);
@@ -75,6 +77,38 @@ export default function App() {
           <section key={i} style={{ marginTop: 12 }}>
             <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
               {m.content || (busy && i === messages.length - 1 ? "…" : "")}
+            </div>
+            {/* The post-answer check's findings. The container is a polite live region
+                and is rendered from the start, empty, so that a screen reader announces
+                the note when it arrives after the answer; a region created together
+                with its text is often not announced. Polite, not assertive: nothing
+                here stops the reader from carrying on. */}
+            <div role="status">
+              {(m.checks?.flagged.length ?? 0) > 0 && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: "6px 10px",
+                    borderLeft: "3px solid #8a5a00",
+                    background: "#fff6dd",
+                    color: "#4a3200",
+                    fontSize: "0.9em",
+                  }}
+                >
+                  <p style={{ margin: 0 }}>
+                    Not confirmed by the sources cited ({m.checks!.flagged.length} of{" "}
+                    {m.checks!.checked} cited sentences):
+                  </p>
+                  <ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>
+                    {m.checks!.flagged.map((f, j) => (
+                      <li key={j}>
+                        {f.sentence}
+                        {f.missing.length > 0 && <> (not in the cited passage: {f.missing.join(", ")})</>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
             {(m.sources?.length ?? 0) > 0 && (
               <details style={{ marginTop: 8, fontSize: "0.9em" }}>
