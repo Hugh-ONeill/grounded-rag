@@ -272,16 +272,24 @@ async def retrieve_hybrid(question: str, k: int | None = None, corpus: str | Non
     # § Mechanics" outranks Kingambit's own stats for "what priority move does
     # kingambit carry"), so passages whose title carries one of the question's
     # rare terms get a bonus it cannot see
-    anchored_order = reranked
+    titled: set[int] = set()
     if rare:
         titled = await asyncio.to_thread(_title_anchored, [p["id"] for p in reranked], rare)
-        # ordering prior only: the boost must NOT touch rerank_score, which the
+
+    def stock_rule(p: dict) -> float:
+        # ordering prior only: the bonus must NOT touch rerank_score, which the
         # refusal gate reads ("Point Card" must not open the gate for a question
         # about boiling points)
-        anchored_order = sorted(
-            reranked, reverse=True,
-            key=lambda p: _order_key(p) + (settings.title_anchor_logits if p["id"] in titled else 0.0))
-    return _pick(anchored_order, reranked, k, settings.rerank_reserved_slots)
+        return p["rerank_logit"] + (settings.title_anchor_logits if p["id"] in titled else 0.0)
+
+    by_stock_rule = sorted(reranked, key=stock_rule, reverse=True)
+    if settings.rerank_order_model:
+        # A second cross-encoder leads (rerank() has sorted by its logit) and the stock
+        # one with its title bonus fills the reserved slots: the bonus was a patch for
+        # the stock model, and a model tuned on this corpus ranks better without it
+        # (see config.rerank_order_model for the measurements).
+        return _pick(reranked, by_stock_rule, k, settings.rerank_reserved_slots)
+    return _pick(by_stock_rule, reranked, k, settings.rerank_reserved_slots)
 
 
 def _title_anchored(ids: list[int], rare: list[str]) -> set[int]:
@@ -324,8 +332,10 @@ def _capped(order: list[dict], k: int) -> list[dict]:
 
 
 def _pick(anchored: list[dict], plain: list[dict], k: int, reserved: int) -> list[dict]:
-    """The final k passages: k - reserved by the anchored order, then `reserved` slots
-    for the cross-encoder's own best passages that the anchored order left out.
+    """The final k passages: k - reserved by the leading order (`anchored`), then
+    `reserved` slots for the best passages of a second order (`plain`) that the first
+    left out. With the stock cross-encoder alone, the leading order is its score plus
+    the title bonus and the second is its score without it:
 
     The title bonus is right when the question asks about the entity it names and wrong
     when it describes something else by naming others: "Which Pokemon commands an army

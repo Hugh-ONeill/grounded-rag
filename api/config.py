@@ -72,6 +72,14 @@ class Settings(BaseSettings):
     # rerank_model's score. For rerankers whose scores can't separate answerable from
     # no-answer questions (Qwen3-Reranker: a no-answer follow-up scored 0.963, inside
     # its 0.917-1.0 answerable band) but rank better. "" = off.
+    # With one set, it leads the final list and the stock model with its title bonus fills
+    # the reserved slots (retrieve_hybrid). Measured 2026-12-09 with MiniLM fine-tuned on
+    # 5,422 questions written from this corpus' passages plus mined hard negatives (none
+    # from a gold or blind document), final-list hits / gold first / MRR on the
+    # retrieval-routed questions, stock rule then tuned: gold 56 47 0.905 -> 56 51 0.946;
+    # paraphrases 143 112 0.863 -> 143 121 0.905; unnamed 26 18 0.788 -> 25 23 0.923;
+    # blind dev 149 128 0.910 -> 149 143 0.971; blind holdout 151 126 0.896 -> 153 146
+    # 0.976. The tuned model is a local file, so this stays "" in the repo.
     rerank_order_model: str = ""
     rerank_order_template: str = "plain"
     rerank_order_dtype: str = "float32"
