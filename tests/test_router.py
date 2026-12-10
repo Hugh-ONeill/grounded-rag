@@ -127,6 +127,44 @@ def test_usage_scoping_needs_a_pokemon_or_a_format(question: str, scoped: bool) 
     assert (passages[0]["corpus"] == "crystal_battle") is scoped
 
 
+# ---- Tools whose trigger words also appear in questions about what a text says ----
+
+@pytest.mark.parametrize("question", [
+    "In Gen 9 OU, which Pokemon are mentioned as beneficial teammates for Skarmory "
+    "because they can pivot, unlike Corviknight?",
+    "According to the Smogon analysis, what are good teammates for Kingambit?",
+    "Why is Great Tusk a good partner for Kingambit?",
+    "Which Pokemon is noted as a check to Walking Wake in its analysis?",
+])
+def test_a_question_about_what_a_text_says_is_read_from_the_corpus(question: str) -> None:
+    assert [p["source"] for p in _route(question)] == [STUB_SOURCE]
+
+
+@pytest.mark.parametrize(("question", "tool"), [
+    ("Recommend OU teammates for Kingambit.", "tool#recommend_teammates"),
+    ("What counters Kingambit?", "tool#counters"),
+])
+def test_recommendations_still_come_from_the_tools(question: str, tool: str) -> None:
+    assert _route(question)[0]["source"].startswith(tool)
+
+
+@pytest.mark.parametrize("question", [
+    "How much healing does a Pokemon receive when a Water-type move hits it if it has the Dry Skin ability?",
+    "What happens when a Pokemon holding a Chilan Berry is hit by a Normal-type attack?",
+])
+def test_an_ability_or_item_question_is_not_a_type_matchup(question: str) -> None:
+    assert [p["source"] for p in _route(question)] == [STUB_SOURCE]
+
+
+@pytest.mark.parametrize("question", [
+    "What is Water weak to?",                       # one type, nothing else named
+    "Is Fire super effective against Grass?",       # two types
+    "Is Bronzong weak to Fire?",                    # a Pokemon to be hit
+])
+def test_plain_matchups_still_reach_the_type_chart(question: str) -> None:
+    assert _route(question)[0]["source"].startswith("tool#")
+
+
 # ---- Multi-step shape rules (router.needs_agent) ----
 
 def test_multistep_originals_are_detected() -> None:

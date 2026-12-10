@@ -7,6 +7,7 @@ The LLM stays the narrator, never the dispatcher.
 """
 import json
 import re
+from functools import lru_cache
 
 import httpx
 
@@ -290,6 +291,29 @@ def _find_types(question: str, mask: list[str] | None = None) -> list[str]:
     return [t for _, t in sorted(found)]
 
 
+@lru_cache(maxsize=1)
+def _ability_and_item_names() -> list[str]:
+    """Lowercase names of every ability and held item."""
+    d = tools._data()
+    return [n.lower() for n in (*d["abilities_by_id"].values(), *d["items_by_id"].values())]
+
+
+def _names_ability_or_item(question: str) -> bool:
+    return bool(_find_names(question, _ability_and_item_names(), limit=1))
+
+
+# The question asks what a text says, or for a reason, rather than for a recommendation.
+# The tools below answer "good teammates for X?" and "what beats X?" from usage data, and
+# their trigger words ("teammates", "partner", "checks") also occur in questions about
+# an analysis: "which Pokemon are mentioned as beneficial teammates for Skarmory because
+# they can pivot, unlike Corviknight?" got the usage list (Gliscor, Slowking-Galar,
+# Dragapult) where the set's own text says Rotom-W and U-turn Gliscor. Such a question
+# is read from the corpus instead.
+_ABOUT_A_TEXT = re.compile(
+    r"\bmention(?:s|ed)?\b|\bnoted\b|\baccording to\b|\banalys[ie]s\b|\bguide\b"
+    r"|\bsmogon\b|\bpassage\b|\bwhy\b|\bbecause\b", re.I)
+
+
 def find_entity_names(text: str, limit: int = 4) -> dict:
     """Known Pokemon and move names appearing in free text. Used for
     answer-driven source expansion: when the generated answer names an entity
@@ -497,7 +521,13 @@ async def route(question: str, corpus: str | None = None) -> list[dict]:
     # / "what is Garchomp weak to" — checked AFTER the damage/OHKO/survive branches,
     # which are strictly more specific (two mons + a move), so matchup phrasings like
     # "does Earthquake do much damage to Skarmory" can't hijack real calc questions
-    if _MATCHUP.search(question):
+    # Not when the question is about an ability or a held item and names no Pokemon to
+    # be hit: "how much does a Pokemon with Dry Skin heal when a Water-type move hits
+    # it?" matched "hits" and one type, got Water's defensive profile, and was only
+    # answered because the narrator refused it and the agent retry searched the corpus.
+    # Two types still make a matchup whatever else is named.
+    about_ability_or_item = not mons and len(types) < 2 and _names_ability_or_item(question)
+    if _MATCHUP.search(question) and not about_ability_or_item:
         moves = _find_moves(question)
         if mons and moves:
             name, typ, _cls = tools.known_moves()[moves[0]]
@@ -542,7 +572,8 @@ async def route(question: str, corpus: str | None = None) -> list[dict]:
 
     # teammate recommender: monotype for a single-type signal ("good Steel teammates
     # for Gholdengo"), else gen9OU ("teammates for Kingambit").
-    if _TEAMMATE.search(question):
+    about_a_text = bool(_ABOUT_A_TEXT.search(question))
+    if _TEAMMATE.search(question) and not about_a_text:
         p = (tools.recommend_teammates(types[0], have=team_mons)
              if mono_intent and types
              else tools.recommend_ou_teammates(have=team_mons))
@@ -561,7 +592,8 @@ async def route(question: str, corpus: str | None = None) -> list[dict]:
     # "what beats/counters X" for one identified mon: compose the honest full answer
     # (statistical checks & counters + type-based answers + Smogon prose) rather than
     # letting a single route win. OU only; monotype falls through to scoped retrieval.
-    if _COUNTERS.search(question) and len(mons) == 1 and not (mono_intent and types):
+    if _COUNTERS.search(question) and len(mons) == 1 and not (mono_intent and types) \
+            and not about_a_text:
         p = tools.counters(mons[0])
         if p:
             return p
