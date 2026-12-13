@@ -199,6 +199,55 @@ def test_ground_drops_unasked_modifiers_and_applies_the_nature_convention() -> N
     assert args == {"attacker_standard_set": True, "defender_standard_set": True}
 
 
+@pytest.mark.parametrize("question, moved", [
+    # the setup phrase hangs free of any name: the attacker's, as the router's parse has it
+    ("After a Swords Dance, does Kingambit get OHKO'd by Dragonite's Earthquake?", True),
+    ("Does Kingambit get OHKO'd by Dragonite's Earthquake after a Swords Dance?", True),
+    ("Is Kingambit knocked out by a boosted Earthquake from Dragonite?", True),
+    # the question gives the boost to the defender, where it changes nothing: left there
+    ("Does +2 Kingambit get OHKO'd by Dragonite's Earthquake?", False),
+    ("Does Kingambit at +2 survive Dragonite's Earthquake?", False),
+    ("After Kingambit's Swords Dance, does Dragonite's Earthquake knock it out?", False),
+    ("Does Dragonite's Earthquake OHKO Kingambit after a Swords Dance from Kingambit?", False),
+    ("Can Kingambit after a Swords Dance take Dragonite's Earthquake?", False),
+    ("Does Dragonite's Earthquake OHKO a Swords Dance Kingambit?", False),
+    ("If Kingambit uses Swords Dance, does Dragonite's Earthquake still OHKO it?", False),
+])
+def test_ground_gives_an_unattributed_attack_boost_to_the_attacker(question: str, moved: bool) -> None:
+    import agent
+    args = {"attacker": "Dragonite", "move": "Earthquake", "defender": "Kingambit",
+            "defender_boosts": {"attack": 2}}
+    agent._ground(args, question)
+    if moved:
+        assert args.get("attacker_boosts") == {"attack": 2} and "defender_boosts" not in args
+    else:
+        assert args.get("defender_boosts") == {"attack": 2} and "attacker_boosts" not in args
+
+
+def test_ground_leaves_boosts_that_are_where_they_matter() -> None:
+    import agent
+    # the attacker already has one: the model placed both on purpose
+    args = {"attacker": "Dragonite", "move": "Earthquake", "defender": "Kingambit",
+            "attacker_boosts": {"attack": 1}, "defender_boosts": {"attack": 2}}
+    agent._ground(args, "After a Swords Dance, does Kingambit get OHKO'd by +1 Dragonite's Earthquake?")
+    assert args["attacker_boosts"] == {"attack": 1} and args["defender_boosts"] == {"attack": 2}
+    # Foul Play reads the target's Attack
+    args = {"attacker": "Tornadus-Therian", "move": "Foul Play", "defender": "Kingambit",
+            "defender_boosts": {"attack": 2}}
+    agent._ground(args, "After a Swords Dance, how much does Foul Play from Tornadus-Therian do to Kingambit?")
+    assert args["defender_boosts"] == {"attack": 2} and "attacker_boosts" not in args
+    # a boost that raises a defense changes the result where it is: the model's reading stays
+    args = {"attacker": "Dragonite", "move": "Earthquake", "defender": "Kingambit",
+            "defender_boosts": {"attack": 1, "defense": 1}}
+    agent._ground(args, "After a Bulk Up, does Dragonite's Earthquake OHKO Kingambit?")
+    assert args["defender_boosts"] == {"attack": 1, "defense": 1} and "attacker_boosts" not in args
+    # Dragon Dance is Attack and Speed, neither of which changes what the defender takes
+    args = {"attacker": "Dragonite", "move": "Earthquake", "defender": "Kingambit",
+            "defender_boosts": {"attack": 1, "speed": 1}}
+    agent._ground(args, "After a Dragon Dance, is Kingambit OHKO'd by Dragonite's Earthquake?")
+    assert args["attacker_boosts"] == {"attack": 1, "speed": 1} and "defender_boosts" not in args
+
+
 def test_fill_schema_helpers_tighten_stat_maps_and_drop_defaults() -> None:
     import agent
     schema = {"required": ["attacker"], "properties": {

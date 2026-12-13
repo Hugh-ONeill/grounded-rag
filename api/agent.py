@@ -184,15 +184,76 @@ _FILL_RULES = ("Always "
 _STANDARD = re.compile(r"\bstandard\b|\btypical\b|\bregular\b|\bsmogon\b", re.I)
 
 
+# stat stages that only matter on the side dealing the damage, and the ones that leave
+# the damage a Pokemon takes unchanged
+_OFFENSIVE_STAGES = {"attack", "special_attack"}
+_NOT_DEFENSIVE = _OFFENSIVE_STAGES | {"speed"}
+_USED = (r"(?:after|following|with|behind|having used|(?:that|which|who) (?:has |had )?used"
+         r"|has used|had used|used|uses|using|sets? up(?: with)?)")
+
+
+def _boost_is_the_defenders(question: str, defender: str) -> bool:
+    """Whether the question's own words put a stat boost on the defender: "+2 Kingambit",
+    "Kingambit at +2", "Kingambit's Swords Dance", "Swords Dance Kingambit", "a Swords
+    Dance from Kingambit", "Kingambit after a Swords Dance". A setup phrase that hangs
+    free of any name ("After a Swords Dance, does Kingambit get OHKO'd by ...") does not."""
+    from router import _SETUP   # deferred, as the module's other router imports are
+    if not defender:
+        return False
+    d = re.escape(defender.lower())
+    setup = "(?:" + "|".join(re.escape(k) for k in _SETUP) + ")"
+    stat = r"(?:attack |atk |special attack |spa )?"
+    return bool(re.search(
+        rf"\+[1-6] {stat}{d}\b"
+        rf"|\b{d} (?:at|with|holding|having) \+[1-6]\b"
+        rf"|\b{d}['\u2019]s (?:own )?{setup}\b"
+        rf"|\b{setup}(?:d|ed)? (?:from |by )?{d}\b"
+        rf"|\b{d} {_USED} (?:a |an |one |two |its |its own |[1-6] )?{setup}\b",
+        " ".join(question.lower().split())))
+
+
+def _stage(key: str) -> str:
+    return key.lower().replace(" ", "_")
+
+
+def _boost_to_attacker(args: dict[str, Any], question: str) -> None:
+    """Give the defender's stat boosts to the attacker when, where the model put them,
+    they change nothing (see _ground): only attacking stats and Speed are boosted, the
+    attacker has no attacking boost of its own, and the question does not say the boost
+    is the defender's. A boost that raises a defense stays (a Bulk Up or a Calm Mind on
+    the defender is a reading that changes the result), and so does anything against
+    Foul Play, the one move that reads the target's Attack."""
+    theirs = {k: v for k, v in (args.get("defender_boosts") or {}).items() if v}
+    stages = {_stage(k) for k in theirs}
+    if not stages & _OFFENSIVE_STAGES or not stages <= _NOT_DEFENSIVE:
+        return
+    mine = dict(args.get("attacker_boosts") or {})
+    if any(_stage(k) in _OFFENSIVE_STAGES and v for k, v in mine.items()):
+        return
+    if str(args.get("move") or "").strip().lower() == "foul play":
+        return
+    if _boost_is_the_defenders(question, str(args.get("defender") or "")):
+        return
+    args["attacker_boosts"] = {**mine, **theirs}
+    args.pop("defender_boosts", None)
+
+
 def _ground(args: dict[str, Any], question: str) -> None:
     """Keep the model's optional modifiers honest, in place. Rules in the prompt were not
     followed reliably (it invented an Adamant nature for "Choice Band Garchomp" and set
     standard-set flags nobody asked for), so these are enforced here:
       - a standard-set flag or a nature survives only if the question says it;
       - a named nature also means 252 EVs in the stat it raises, the convention the
-        router's own parse has always used ("bold max hp Milotic" is 252 HP / 252+ Def)."""
+        router's own parse has always used ("bold max hp Milotic" is 252 HP / 252+ Def);
+      - an Attack or Special Attack boost the model put on the defender goes to the
+        attacker (_boost_to_attacker), unless the question itself gives it to the
+        defender. The defender's attacking stats do not enter the calculation, so the
+        only reading in which "after a Swords Dance" matters is that the attacker used
+        it, which is also what the router's own parse assumes. "After a Swords Dance,
+        does Kingambit get OHKO'd by Dragonite's Earthquake?" was computed unboosted."""
     import tools
     q = question.lower()
+    _boost_to_attacker(args, question)
     if not _STANDARD.search(question):
         args.pop("attacker_standard_set", None)
         args.pop("defender_standard_set", None)
