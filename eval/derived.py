@@ -106,8 +106,10 @@ def mono_top(typ: str, n: int = 1, without: list[str] | None = None) -> str:
 
 
 def mono_fastest(typ: str) -> str:
-    """The highest base Speed among the 20 most used Pokemon on teams of that type."""
-    names = [m for m, _ in md.type_usage(_CB, typ.lower())[:20] if m.lower() in tools._data()["mons"]]
+    """The highest base Speed among the commonly used Pokemon on teams of that type: the
+    20 most used that are on at least tools.MONO_USAGE_FLOOR percent of them."""
+    names = [m for m, u in md.type_usage(_CB, typ.lower())[:20]
+             if u >= tools.MONO_USAGE_FLOOR and m.lower() in tools._data()["mons"]]
     return max(names, key=_speed)
 
 

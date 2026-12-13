@@ -145,6 +145,24 @@ def test_search_tools_carry_the_router_tools_sources() -> None:
     assert m.get_pokemon("Scizor")["source"].startswith("pokedex#Scizor ")
 
 
+def test_monotype_ranking_keeps_to_the_commonly_used() -> None:
+    """Every ranked Pokemon is on at least tools.MONO_USAGE_FLOOR percent of the type's
+    teams (each type has 13 or more above it today), and a rarer one is only ever named
+    in the sentence that calls it rare. Read off the printed shares, which are rounded."""
+    import re
+
+    import tools
+    from corpora import monotype_data as md
+    share = re.compile(r"\(base \d+, (\d+)% usage\)")
+    for typ in md.TYPES:
+        for lowest in (False, True):
+            text = m.monotype_stat_ranking(typ, "speed", lowest_first=lowest)["result"]
+            ranked, _, rare = text.partition(" Rarely used on ")
+            assert share.findall(ranked), typ
+            assert all(int(x) >= tools.MONO_USAGE_FLOOR for x in share.findall(ranked)), (typ, ranked)
+            assert all(int(x) <= tools.MONO_USAGE_FLOOR for x in share.findall(rare)), (typ, rare)
+
+
 def test_team_tools_both_formats() -> None:
     assert m.recommend_teammates(["Kingambit"])["sources"][0] == "tool#recommend_teammates"
     assert "gen9monotype_usage#Steel" in m.recommend_teammates(["Heatran"], monotype_type="Steel")["sources"]

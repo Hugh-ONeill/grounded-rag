@@ -423,11 +423,21 @@ def stat_query(stat: str, type_filter: str | None = None, n: int = 10,
     return [_passage("tool#stat_query", f"{order} {stat}: {scope}", lines[0])]
 
 
+# A Pokemon on a smaller share of a type's teams than this is not "commonly used" there.
+# Without the floor the ranking read the 20 most used, and "fastest on a Steel team"
+# answered Cobalion, on 2% of Steel teams, ahead of Iron Treads on 67%. Measured
+# 2026-12-12 over the 18 types: the floor changes the fastest for Steel and Ground
+# (Dugtrio, 3%) and the slowest for Ghost (Spiritomb, 3%), and nothing else.
+MONO_USAGE_FLOOR = 5.0
+
+
 def monotype_stat_query(type_name: str, stat: str, n: int = 10, lowest: bool = False) -> list[dict]:
     """Top-N by a base stat among the Pokemon actually used on a <type> monotype
     team (the meta skeleton from gen9monotype usage), not the whole species pool —
     "fastest on a Steel team" should mean the fastest Steel mon people run, not the
-    fastest Steel-type in the game."""
+    fastest Steel-type in the game. "Actually used" is the 20 most used that are on at
+    least MONO_USAGE_FLOOR percent of the type's teams; a rarer one that would have
+    led the ranking is named after it, as rare."""
     meta = md.type_usage(settings.crystal_battle_path, type_name.lower())
     if not meta:
         return []
@@ -439,14 +449,24 @@ def monotype_stat_query(type_name: str, stat: str, n: int = 10, lowest: bool = F
             rows.append((m["stats"].get(stat, 0), m["name"], usage))
     if not rows:
         return []
-    rows.sort(reverse=not lowest)
-    rows = rows[:n]
+    common = [r for r in rows if r[2] >= MONO_USAGE_FLOOR] or rows
+    common.sort(reverse=not lowest)
+    best = common[0][0]
+    rare = sorted((r for r in rows if r not in common and (r[0] < best if lowest else r[0] > best)),
+                  reverse=not lowest)
     Typ = type_name.capitalize()
     order = "lowest" if lowest else "highest"
+
+    def listed(rs: list[tuple[int, str, float]]) -> str:
+        return ", ".join(f"{i}. {name} (base {v}, {u:.0f}% usage)" for i, (v, name, u) in enumerate(rs, 1))
+
     body = (f"{order.capitalize()} base {stat} among the Pokemon commonly used on "
-            f"{Typ}-type teams in Gen 9 Monotype (gen9monotype usage; base stats computed): "
-            + ", ".join(f"{i}. {name} (base {v}, {u:.0f}% usage)"
-                        for i, (v, name, u) in enumerate(rows, 1)) + ".")
+            f"{Typ}-type teams in Gen 9 Monotype (on at least {MONO_USAGE_FLOOR:.0f}% of them; "
+            f"gen9monotype usage; base stats computed): " + listed(common[:n]) + ".")
+    if rare:
+        body += (f" Rarely used on {Typ} teams (under {MONO_USAGE_FLOOR:.0f}% of them) but "
+                 f"{'lower' if lowest else 'higher'}: "
+                 + ", ".join(f"{name} (base {v}, {u:.0f}% usage)" for v, name, u in rare) + ".")
     return [_passage("tool#monotype_stat_query",
                      f"{order} {stat} on {Typ} monotype teams", body)] \
         + _corpus_docs([f"gen9monotype_usage#{Typ}"])
