@@ -222,6 +222,19 @@ def test_multistep_originals_are_detected() -> None:
     assert [it["question"] for it in items if not router.needs_agent(it["question"])] == []
 
 
+@pytest.mark.parametrize("question, counts", [
+    ("How many Ghost-type Pokemon have a base Speed over 100?", True),
+    ("How many dual-type Steel/Flying Pokemon are there?", True),
+    ("What is the number of fully evolved Fire-type Pokemon with Levitate?", True),
+    # something else is counted, and a Pokemon is only mentioned
+    ("How many turns does the Slow Start ability last when a Pokemon enters battle?", False),
+    ("How many copies did Pokemon Scarlet and Violet sell worldwide?", False),
+    ("How many times can a Pokemon use Protect in a row?", False),
+])
+def test_a_count_is_a_count_of_pokemon(question: str, counts: bool) -> None:
+    assert router.needs_agent(question) is counts
+
+
 def test_single_step_gold_stays_on_the_router() -> None:
     """A false positive hands a question the router answers to the agent."""
     qs = [it["question"] for it in yaml.safe_load((ROOT / "eval/questions.yaml").read_text())]

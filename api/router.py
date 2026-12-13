@@ -383,9 +383,13 @@ _SECOND_HOP = re.compile(
     r"\bweak(?:ness)?\b|\bresists?\b|\bresisted\b|\bimmune\b|\bsuper[- ]effective(?:ly)?\b"
     r"|\beffective(?:ly)?\b|\bneutral\b|\boutspeeds?\b|\bfaster\b|\bslower\b|\boutruns?\b"
     r"|\bbase (?:speed|attack|defense|hp|special|stat)", re.I)
-# Counting or filtering the whole Pokedex: retrieval returns eight passages, not a census
-_COUNT = re.compile(r"\bhow many\b[^?]*\bpok[eé]mon\b|\bnumber of\b[^?]*\bpok[eé]mon\b"
-                    r"|\bcount\b[^?]*\bpok[eé]mon\b", re.I)
+# Counting or filtering the whole Pokedex: retrieval returns eight passages, not a census.
+# What is counted has to be Pokemon. With anything allowed between "how many" and
+# "Pokemon", "How many turns does the Slow Start ability last when a Pokemon enters
+# battle?" went to the agent; a verb or "turns" in between now ends the match.
+_COUNTED = (r"(?:\s+(?!does\b|do\b|did\b|is\b|are\b|was\b|were\b|can\b|could\b|will\b|would\b"
+            r"|has\b|have\b|had\b|should\b|turns?\b|times?\b)[\w/'\u2019.+-]+){0,8}?\s+pok[eé]mon\b")
+_COUNT = re.compile(rf"\bhow many\b{_COUNTED}|\bnumber of\b{_COUNTED}|\bcount\b{_COUNTED}", re.I)
 _LIST = re.compile(r"\b(?:which|what|list|name)\b[^?]*\bpok[eé]mon\b[^?]*\b(?:are|have|has|with|can)\b", re.I)
 _DUAL_TYPE = re.compile(r"\bdual[- ]types?\b|\b[a-z]+\s*/\s*[a-z]+[- ]types?\b|\b[a-z]+ and [a-z]+[- ]types?\b", re.I)
 _THRESHOLD = re.compile(
@@ -417,7 +421,7 @@ _CLASSIFY = """You classify Pokemon questions for a question-answering system. A
 multi_step is true only when the question cannot be answered by ONE lookup or ONE calculation:
 - it refers to a Pokemon, move or type indirectly, by a ranking or role that must be looked up first (the most used Pokemon, X's most common teammate, X's top counter, X's most common move), AND then asks something else about that result (its type matchup, speed, stats);
 - or it asks to count or list every Pokemon in the whole Pokedex that meets conditions on types, base stat thresholds or abilities.
-multi_step is false for everything else: a single fact about named Pokemon, moves or items; one usage statistic, even a qualified one (X's most common item, X's most used attacking move, the priority or pivoting move X usually carries); one comparison of two named Pokemon; what outspeeds X or which Pokemon are faster than X (one speed-tier lookup); one damage calculation; a superlative, also within a type or a team (the fastest Ghost type, the fastest Pokemon on a Steel team, a ranking by one stat); team building; strategy advice; lore; anything off-topic."""
+multi_step is false for everything else: a single fact about named Pokemon, moves or items; what a set, an analysis or a guide says or recommends about a named Pokemon (its item, its moves, its partners, what it handles), which is one document to read; one usage statistic, even a qualified one (X's most common item, X's most used attacking move, the priority or pivoting move X usually carries, X's most common ability on one type's teams); one comparison of two named Pokemon; what outspeeds X or which Pokemon are faster than X (one speed-tier lookup); one damage calculation; a superlative, also within a type or a team (the fastest Ghost type, the fastest Pokemon on a Steel team, a ranking by one stat); team building; strategy advice; lore; anything off-topic."""
 
 
 async def is_multi_step(question: str) -> bool:
