@@ -17,7 +17,7 @@ from config import settings
 import asklog
 from retrieve import passes_threshold
 from names import resolve_names
-from router import route, find_entity_names
+from router import COVERED_FORMATS, find_entity_names, out_of_scope, route
 import mcp_server
 import tools
 import verify
@@ -25,6 +25,17 @@ from llm import condense_question
 from pipeline import answer_events
 
 REFUSAL = "I don't know based on the available sources."
+
+
+def refusal(question: str, passages: list[dict], corpus: str | None) -> str:
+    """What /ask says when it will not answer. When the router turned the question away
+    for asking about a format the competitive data does not cover, it says which formats
+    there are; it still opens as every refusal does, so anything that tells a refusal
+    by its opening keeps working."""
+    scope = out_of_scope(question) if settings.scope_check and corpus is None and not passages else None
+    if not scope:
+        return REFUSAL
+    return f"{REFUSAL[:-1]}: the competitive data here covers {COVERED_FORMATS}, not {scope}."
 
 async def _warm() -> None:
     """Load the reranker, the name tables and the embedder before the first question:
@@ -188,8 +199,8 @@ async def ask(req: AskRequest):
                    f"data: {json.dumps({'original': req.question, 'standalone': question})}\n\n")
         yield f"event: sources\ndata: {json.dumps(passages)}\n\n"
         if not answerable:
-            logged["answer"] = REFUSAL
-            yield f"event: token\ndata: {json.dumps(REFUSAL)}\n\n"
+            logged["answer"] = refusal(question, passages, req.corpus)
+            yield f"event: token\ndata: {json.dumps(logged['answer'])}\n\n"
             yield "event: done\ndata: {}\n\n"
             return
         parts = []

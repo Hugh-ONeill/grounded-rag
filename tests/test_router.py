@@ -165,6 +165,56 @@ def test_plain_matchups_still_reach_the_type_chart(question: str) -> None:
     assert _route(question)[0]["source"].startswith("tool#")
 
 
+# ---- Formats the competitive data does not cover (router.out_of_scope) ----
+
+@pytest.mark.parametrize("question, fmt", [
+    ("What is Kingambit's usage rate in Gen 9 Ubers?", "Ubers"),
+    ("What was the most used Pokemon in Gen 5 OU?", "Gen 5"),
+    ("What EV spread does Flutter Mane usually run in VGC Regulation H?", "VGC"),
+    ("What is Great Tusk's usage rate in Gen 9 National Dex?", "National Dex"),
+    ("What is a good team for Reg G?", "Reg G"),
+    ("Which sets does Garchomp run in UU?", "UU"),
+    ("What are the best teammates for Incineroar in doubles?", "doubles"),
+    ("Is Gardevoir viable in Balanced Hackmons?", "Balanced Hackmons"),
+    ("What is the gen 9 uu metagame like?", "gen 9 uu"),
+    ("What is a good hazards setter for singles (Reg M-B)?", "Reg M-B"),
+    ("Is Trick Room good in doubles?", "doubles"),
+])
+def test_data_for_a_format_the_corpus_lacks_is_out_of_scope(question: str, fmt: str) -> None:
+    assert router.out_of_scope(question) == fmt
+    assert _route(question) == []
+
+
+@pytest.mark.parametrize("question", [
+    "How does Trick Room work in double battles?",              # a mechanic, whatever the format
+    "What happens when Intimidate is used in doubles?",
+    "How does Counter work in a double battle?",                # the move, not "what counters"
+    "Why was Flutter Mane banned to Ubers?",                    # about OU's own history
+    "What was the most used Pokemon in Gen 2 OU?",              # a covered format
+    "What item does Kingambit usually hold in Gen 9 OU?",
+    "What are the core Pokemon on a Fairy monotype team?",
+    "What is the win rate of rain teams on the Gen 9 OU ladder?",   # covered format, absent data
+    "What does Leftovers do?",
+])
+def test_covered_formats_and_mechanics_stay_in_scope(question: str) -> None:
+    assert router.out_of_scope(question) is None
+
+
+def test_no_answerable_eval_question_is_out_of_scope() -> None:
+    """Every question an eval expects an answer to passes the scope check."""
+    gold = yaml.safe_load((ROOT / "eval/questions.yaml").read_text())
+    answerable = {it["question"] for it in gold if not it.get("no_answer")}
+    qs = sorted(answerable)
+    for e in yaml.safe_load((ROOT / "eval/paraphrases.yaml").read_text()):
+        if e["question"] in answerable:
+            qs += e["paraphrases"]
+    for name in ("unnamed.yaml", "multistep.yaml", "blind.yaml"):
+        qs += [it["question"] for it in yaml.safe_load((ROOT / "eval" / name).read_text())]
+    for e in yaml.safe_load((ROOT / "eval/multistep_paraphrases.yaml").read_text()):
+        qs += [p["question"] if isinstance(p, dict) else p for p in e.get("paraphrases", [])]
+    assert [(q, router.out_of_scope(q)) for q in qs if router.out_of_scope(q)] == []
+
+
 # ---- Multi-step shape rules (router.needs_agent) ----
 
 def test_multistep_originals_are_detected() -> None:

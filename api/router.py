@@ -82,6 +82,53 @@ _FORMAT_WORD = re.compile(
     r"|\bteams?\b|\bmeta(?:game)?\b|\bcompetitive(?:ly)?\b", re.I)
 
 
+# ---- Formats the competitive data does not cover ----
+# Usage statistics, sets and analyses are held for these formats and no others. A
+# question that wants that kind of data for another format used to reach retrieval,
+# where the nearest document is the same Pokemon's Gen 9 OU page: the gate passed it
+# (scores up to 1.000) and only the narrator's grounding prompt stood between the
+# question and an answer from the wrong format (eval/no_answer.yaml, data_absent).
+COVERED_FORMATS = "Gen 9 OU, Gen 2 OU and Gen 9 Monotype"
+_OTHER_FORMAT = re.compile(
+    r"(?<!to )\bubers?\b|\bnat(?:ional)?[ -]?dex\b|\blittle cup\b|\banything goes\b"
+    r"|\bvgc\b|\breg(?:ulation)?\.? (?:set )?[a-z](?:-[a-z])?\b|\bbattle stadium\b"
+    r"|\bdoubles(?: ou)?\b|\bdouble battles?\b|\b[12]v[12]\b|\bbalanced hackmons\b"
+    r"|\brandom battles?\b|\brandbats\b|\bstabmons\b|\balmost any ability\b"
+    r"|\bmix and mega\b|\bdraft league\b|\bgen ?[1-9] ?(?:uu|ru|nu|pu|zu|lc|ag)\b", re.I)
+# tiers written as two or three capitals; in lowercase they are syllables and typos
+_OTHER_TIER = re.compile(r"\b(?:UU|RU|NU|PU|ZU|LC|AG|DOU|BSS|AAA|BH)\b")
+_GEN = re.compile(r"\bgen(?:eration)?[ -]?([1-9])\b", re.I)
+_COVERED_GENS = {"9", "2"}
+# What is only true of one format: how much something is used there, what it runs, who
+# it is paired with or beaten by, how good it is. A mechanic is not ("how does Trick
+# Room work in doubles?" is one Bulbapedia page whatever the format), so the words a
+# mechanics question shares ("used", "use", "run", the move Counter) are left out.
+# "Good", "best" and "worth" are in: asked of a named format they want that format's
+# verdict ("a good hazard setter for Reg M-B" was answered with Gen 9 OU's).
+_FORMAT_DATA = re.compile(
+    r"\busage\b|\bmost[- ]used\b|\bmost common(?:ly)?\b|\bpopular\b|\bviab(?:le|ility)\b"
+    r"|\bgood\b|\bbest\b|\bbetter\b|\bworth\b"
+    r"|\b(?:commonly|often|frequently|usually|typically)\b|\bmovesets?\b|\bspreads?\b"
+    r"|\bevs\b|\bsets?\b(?! up)|\bteams?\b|\bteammates?\b|\bpartners?\b|\bcores?\b"
+    r"|\bmeta(?:game)?\b|\btier(?:s| list)?\b|\brank(?:ed|ings?)\b|\bwin ?rates?\b"
+    r"|\bthreats?\b|(?-i:\bcounters?\b)|(?-i:\bchecks?\b)", re.I)
+
+
+def out_of_scope(question: str) -> str | None:
+    """The format a question wants competitive data for, when the corpus holds none for
+    it ("VGC", "Ubers", "Gen 5"), as the question wrote it. None when the format is
+    covered, when none is named, or when the question is not after format-bound data."""
+    if not _FORMAT_DATA.search(question):
+        return None
+    m = _OTHER_FORMAT.search(question) or _OTHER_TIER.search(question)
+    if m:
+        return m.group(0)
+    for g in _GEN.finditer(question):
+        if g.group(1) not in _COVERED_GENS:
+            return f"Gen {g.group(1)}"
+    return None
+
+
 def _archetype_of(question: str) -> str:
     """Detect the requested team archetype, defaulting to balance."""
     q = question.lower()
@@ -396,6 +443,10 @@ async def route(question: str, corpus: str | None = None) -> list[dict]:
     # misspelled names and nicknames -> canonical ("Garchmop", "Pult"), so the tools and
     # the keyword leg can find the entity; idempotent, so callers may resolve first too
     question = resolve_names(question)
+    # competitive data for a format the corpus does not hold: nothing to route to, and
+    # no model call spent finding that out (/ask says which formats there are)
+    if settings.scope_check and corpus is None and out_of_scope(question):
+        return []
     # multi-step shapes go to the tool-calling agent, whose tool results come back as
     # passages; anything it can't gather falls through to the single pass below
     if settings.multistep_agent and corpus is None and (

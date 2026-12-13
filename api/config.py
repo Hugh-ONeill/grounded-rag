@@ -128,6 +128,11 @@ class Settings(BaseSettings):
     # never fails to fill but takes 1.5 s against 0.6 s (see agent.fill).
     fill_schema: bool = False
     multistep_classifier: bool = True
+    # Refuse, before any retrieval or model call, a question that asks for competitive
+    # data (usage, sets, teams, counters) in a format the corpus does not hold
+    # (router.out_of_scope). False: such a question takes the usual path and is
+    # refused, when it is, by the gate or the narrator.
+    scope_check: bool = True
 
     # After an answer has streamed, check every cited sentence against the passages it
     # cites (verify.check_answer: the anchor check, then the narrator's own model as a
