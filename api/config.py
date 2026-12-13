@@ -1,4 +1,6 @@
 """Central config, loaded from environment / .env (see .env.example)."""
+from pathlib import Path
+
 from pydantic_settings import BaseSettings
 
 
@@ -160,7 +162,11 @@ class Settings(BaseSettings):
     embed_truncate: bool = False
 
     class Config:
-        env_file = ".env"
+        # The repo's own .env wherever the process was started from, then one in the
+        # working directory, which wins. An MCP client starts the stdio server from its
+        # own directory: with only the second, every tool there failed for want of the
+        # data paths.
+        env_file = (str(Path(__file__).resolve().parent.parent / ".env"), ".env")
 
 
 settings = Settings()

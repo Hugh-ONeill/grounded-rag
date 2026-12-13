@@ -465,6 +465,8 @@ claude mcp add --transport http poke-expert http://127.0.0.1:8000/mcp   # or any
 .venv/bin/python api/mcp_server.py                                      # stdio
 ```
 
+The stdio server reads the repo's `.env` wherever its client starts it from.
+
 | Kind | Tools |
 |------|-------|
 | Lookups | `get_pokemon` (with what its typing is weak to and resists), `find_pokemon` (whole-dex filter with an exact count), `get_move`, `get_item`, `get_ability` (with every Pokemon that has it), `can_learn`, `who_learns` (exact count, optional type filter), `get_usage`, `usage_rankings` |

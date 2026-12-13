@@ -246,6 +246,13 @@ def test_learnset_lookups_agree_with_the_learnset_documents() -> None:
         assert m.can_learn(name, "Stealth Rock")["can_learn"]
 
 
+def test_settings_read_the_repo_env_from_any_directory() -> None:
+    """The stdio server is started by its client, from the client's directory."""
+    from config import Settings
+    files = Settings.model_config.get("env_file")
+    assert isinstance(files, tuple) and str(ROOT / ".env") in files
+
+
 def test_tool_list() -> None:
     names = {t.name for t in asyncio.run(m.mcp.list_tools())}
     assert names == {"get_pokemon", "find_pokemon", "get_usage", "usage_rankings", "get_move",
