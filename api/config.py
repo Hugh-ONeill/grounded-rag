@@ -130,6 +130,12 @@ class Settings(BaseSettings):
     # never fails to fill but takes 1.5 s against 0.6 s (see agent.fill).
     fill_schema: bool = False
     multistep_classifier: bool = True
+    # The most tokens the narrator may write in one answer. An answer has no natural
+    # ceiling: asked for every type shared by more than one Pokemon, it listed names for
+    # 9,536 characters, 144 of them "Braixen," in a row. Over 844 real questions the
+    # longest answer that was not such a loop was 2,287 characters (about 600 tokens)
+    # and nine in ten were under 1,150, so this cuts nothing that was an answer.
+    answer_max_tokens: int = 1500
     # Refuse, before any retrieval or model call, a question that asks for competitive
     # data (usage, sets, teams, counters) in a format the corpus does not hold
     # (router.out_of_scope). False: such a question takes the usual path and is

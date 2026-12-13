@@ -23,6 +23,9 @@ from a competitive analysis or usage data, name the format and generation (like 
 in your first sentence; each passage states its format."""
 
 
+# appended to an answer that ran into settings.answer_max_tokens
+CUT_OFF = "\n\n(The answer was cut off at its length limit.)"
+
 # Greedy decoding with a fixed seed. Grounded answers should not vary between runs,
 # and the eval's faithfulness row otherwise wobbles with sampling noise, which hides
 # real regressions when comparing retrieval changes.
@@ -111,13 +114,17 @@ async def answer_stream(question: str, passages: list[dict]):
         "system": SYSTEM,
         "stream": True,
         "think": False,  # JSON-ish factual answers don't need thinking mode; keeps it fast
-        "options": _OPTIONS,
+        "options": options(num_predict=settings.answer_max_tokens),
     }
     async with httpx.AsyncClient(base_url=settings.ollama_host, timeout=None) as client:
         async with client.stream("POST", "/api/generate", json=payload) as r:
             async for line in r.aiter_lines():
                 if not line:
                     continue
-                tok = json.loads(line).get("response", "")
+                chunk = json.loads(line)
+                tok = chunk.get("response", "")
                 if tok:
                     yield tok
+                if chunk.get("done") and chunk.get("done_reason") == "length":
+                    # say so: an answer that stops mid-list should not read as complete
+                    yield CUT_OFF
