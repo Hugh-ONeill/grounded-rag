@@ -219,9 +219,37 @@ def test_ranking_notes_a_stronger_alternate_form() -> None:
     assert "note" not in m.find_pokemon(sort_by="attack", limit=1, base_forms_only=False)
 
 
+def test_item_and_ability_records() -> None:
+    scarf = m.get_item("choice scarf")
+    assert scarf["name"] == "Choice Scarf" and "Speed" in scarf["effect"]
+    assert scarf["source"].startswith("item#Choice Scarf ")
+    assert m.get_item("Poke Ball")["name"] == "Poké Ball"          # accents ignored
+    assert "Paradox" in m.get_item("Booster Energy")["effect"]      # hand-written Gen 9 item
+    with pytest.raises(ToolError, match="Did you mean"):
+        m.get_item("Choice Scraf x")
+    lev = m.get_ability("levitate")
+    assert lev["name"] == "Levitate" and "Ground" in lev["effect"]
+    assert lev["pokemon_count"] == len(lev["pokemon"]) and "Bronzong" in lev["pokemon"]
+
+
+def test_learnset_lookups_agree_with_the_learnset_documents() -> None:
+    """can_learn and who_learns read what the learnset documents are written from."""
+    yes = m.can_learn("Garchomp", "Earthquake")
+    assert yes["can_learn"] and yes["how"] and yes["source"].startswith("learnset#Garchomp ")
+    no = m.can_learn("Garchomp", "Moonblast")
+    assert no["can_learn"] is False and no["how"] == []
+    rocks = m.who_learns("Stealth Rock", types=["Steel"])
+    assert rocks["total_matches"] == len(m.who_learns("Stealth Rock", types=["Steel"], limit=500)["matches"])
+    assert "Heatran" in rocks["matches"] and rocks["total_matches"] < m.who_learns("Stealth Rock")["total_matches"]
+    # the same Pokemon, asked both ways
+    for name in rocks["matches"][:5]:
+        assert m.can_learn(name, "Stealth Rock")["can_learn"]
+
+
 def test_tool_list() -> None:
     names = {t.name for t in asyncio.run(m.mcp.list_tools())}
     assert names == {"get_pokemon", "find_pokemon", "get_usage", "usage_rankings", "get_move",
+                     "get_item", "get_ability", "can_learn", "who_learns",
                      "type_matchup", "speed_check", "speed_tiers", "damage_calc", "ohko_search",
                      "survive_search", "counters", "monotype_stat_ranking",
                      "recommend_teammates", "build_team", "analyze_team", "team_speed_chart",

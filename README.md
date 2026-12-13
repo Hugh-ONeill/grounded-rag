@@ -270,7 +270,7 @@ chunk edges, so the typo really was in the corpus.
 
 **The typed-tool front door wins exactly where the router cannot go, and loses a little
 everywhere else.** The same tools are exposed over MCP ([api/mcp_server.py](api/mcp_server.py),
-19 tools at `/mcp`), and `python -m eval.run_agent` lets Gemma call them freely. On the
+23 tools at `/mcp`), and `python -m eval.run_agent` lets Gemma call them freely. On the
 multi-step set the single-pass router scored 0/23 and the agent 23/23. On the main gold set,
 which the router was tuned against until it scored 100%, the agent found the gold source on
 93 of 99 questions and 217 of 237 paraphrases: it answers from memory now and then, reaches
@@ -467,7 +467,7 @@ claude mcp add --transport http poke-expert http://127.0.0.1:8000/mcp   # or any
 
 | Kind | Tools |
 |------|-------|
-| Lookups | `get_pokemon`, `find_pokemon` (whole-dex filter with an exact count), `get_move`, `get_usage`, `usage_rankings` |
+| Lookups | `get_pokemon` (with what its typing is weak to and resists), `find_pokemon` (whole-dex filter with an exact count), `get_move`, `get_item`, `get_ability` (with every Pokemon that has it), `can_learn`, `who_learns` (exact count, optional type filter), `get_usage`, `usage_rankings` |
 | Calculators | `type_matchup`, `speed_check`, `speed_tiers`, `damage_calc`, `ohko_search`, `survive_search`, `counters`, `monotype_stat_ranking` |
 | Teams | `recommend_teammates`, `build_team`, `analyze_team`, `team_speed_chart`, `analyze_pokepaste` |
 | Search | `search_corpus` (passages plus the refusal gate's verdict; no passages when unanswerable) |
@@ -572,7 +572,7 @@ pyright                         # type check (pyrightconfig.json); 0 errors
 - [x] Paraphrase-robustness gold: frozen rewordings of every gold question, scored as their own row
 - [x] Speed-tiers tool: "what outspeeds X?" from the usage top 30, with the Choice Scarf math
 - [x] Entity-name repair before routing: typos by edit distance, nicknames by table
-- [x] MCP server: 19 typed tools at `/mcp` and over stdio, names validated server-side
+- [x] MCP server: 23 typed tools at `/mcp` and over stdio, names validated server-side
 - [x] Multi-step questions in `/ask`: a tool-calling agent gathers, the narrator answers
 - [x] Router-versus-agent comparison on the gold set and on unread multi-step paraphrases
 - [ ] Per-sentence check that a cited passage supports its sentence

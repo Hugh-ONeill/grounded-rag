@@ -36,6 +36,147 @@ def _pretty(identifier: str) -> str:
     return "-".join(p.capitalize() for p in identifier.split("-"))
 
 
+# PokeAPI's item text coverage ends before gen 9: Scarlet/Violet items exist in
+# item_names.csv but have no English prose or flavor text at all. These are the
+# most competitively relevant items, so their effects are transcribed by hand.
+GEN9_ITEM_SUPPLEMENT = {
+    "Booster Energy": "Held: when the holder is a Paradox Pokemon with Protosynthesis or Quark Drive, this item is consumed to activate that ability, boosting the holder's highest stat.",
+    "Covert Cloak": "Held: protects the holder from the additional effects of damaging moves, such as flinching or stat drops.",
+    "Loaded Dice": "Held: the holder's multi-strike moves (like Bullet Seed or Icicle Spear) hit at least four times.",
+    "Clear Amulet": "Held: prevents the holder's stats from being lowered by opposing moves or abilities like Intimidate.",
+    "Mirror Herb": "Held: copies an opponent's stat increases once, boosting the holder the same way, then the item is consumed.",
+    "Ability Shield": "Held: protects the holder's ability from being changed, suppressed, or replaced.",
+    "Punching Glove": "Held: boosts the power of the holder's punching moves by 10% and removes their contact with the target.",
+    "Fairy Feather": "Held: boosts the power of the holder's Fairy-type moves by 10%.",
+    "Wellspring Mask": "Held: boosts the power of Ogerpon Wellspring Form's moves by 20%.",
+    "Hearthflame Mask": "Held: boosts the power of Ogerpon Hearthflame Form's moves by 20%.",
+    "Cornerstone Mask": "Held: boosts the power of Ogerpon Cornerstone Form's moves by 20%.",
+}
+
+METHOD_LABEL = {"1": "Level-up", "2": "Egg moves", "3": "Tutor", "4": "TM/machine"}
+# bulk noise: hundreds of TMs, Dynamax crystals, sandwich ingredients, etc.
+SKIP_CATS = {"all-machines", "tm-materials", "dynamax-crystals", "unused",
+             "plot-advancement", "picnic", "sandwich-ingredients", "species-candies",
+             "curry-ingredients", "baking-only", "event-items", "data-cards",
+             "all-mail", "mulch", "dex-completion", "loot", "collectibles"}
+
+# ============================================================
+# SHARED READERS
+# ============================================================
+# What the documents below are written from, and what the lookup tools answer from
+# (tools.py: get_item, get_ability, can_learn, who_learns), so a tool can never say
+# something its document does not.
+
+
+def _abilities(csvdir: Path, ability_names: dict[str, str]):
+    """(name, short effect, long effect) of every main-series ability."""
+    prose = {r["ability_id"]: (r["short_effect"], r["effect"])
+             for r in _rows(csvdir, "ability_prose") if r["local_language_id"] == EN}
+    for r in _rows(csvdir, "abilities"):
+        if r["is_main_series"] != "1":
+            continue
+        name = ability_names.get(r["id"])
+        if not name:
+            continue
+        short, long = prose.get(r["id"], ("", ""))
+        yield name, _clean_prose(short), _clean_prose(long)
+
+
+def _items(csvdir: Path):
+    """(name, category, short effect, long effect, flavor text) of every item worth a
+    document. The supplement's hand-written items are not here."""
+    item_names = {r["item_id"]: r["name"] for r in _rows(csvdir, "item_names")
+                  if r["local_language_id"] == EN}
+    item_prose = {r["item_id"]: (r["short_effect"], r["effect"])
+                  for r in _rows(csvdir, "item_prose") if r["local_language_id"] == EN}
+    item_flavor = {}
+    for r in _rows(csvdir, "item_flavor_text"):  # keep the latest version group's text
+        if r["language_id"] == EN and r["flavor_text"].strip():
+            item_flavor[r["item_id"]] = _flavor(r["flavor_text"])
+    item_cats = {r["id"]: r["identifier"] for r in _rows(csvdir, "item_categories")}
+    for r in _rows(csvdir, "items"):
+        name = item_names.get(r["id"])
+        short, long = item_prose.get(r["id"], ("", ""))
+        flavor = item_flavor.get(r["id"], "")
+        # newer items (Heavy-Duty Boots, Booster Energy, ...) have no effect prose
+        # in the dataset; their flavor text describes the effect, so fall back to it
+        if not name or not (short or flavor) or item_cats.get(r["category_id"], "") in SKIP_CATS:
+            continue
+        yield (name, item_cats.get(r["category_id"], ""),
+               _clean_prose(short) if short else "", _clean_prose(long), flavor)
+
+
+def _learnsets(csvdir: Path, move_names: dict[str, str], pokemon_display: dict[str, str],
+               vg_order: dict[int, int], vg_ident: dict[str, str]):
+    """(Pokemon, version group, {method id: [(level, move)]}) for each Pokemon, from
+    the newest version group (by release order) that has level-up data for it; sparse
+    transfer-only groups would otherwise yield empty learnsets."""
+    learn = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))  # pid -> vg -> method -> [(level, move)]
+    for r in _rows(csvdir, "pokemon_moves"):
+        mname = move_names.get(r["move_id"])
+        if mname:
+            learn[r["pokemon_id"]][int(r["version_group_id"])][r["pokemon_move_method_id"]].append(
+                (int(r["level"] or 0), mname))
+    for pid, by_vg in learn.items():
+        name = pokemon_display.get(pid)
+        if not name:
+            continue
+        with_levelup = [vg for vg, methods in by_vg.items() if methods.get("1")]
+        pool = with_levelup or list(by_vg)
+        vg = max(pool, key=lambda v: vg_order.get(v, 0))
+        yield name, vg_ident.get(str(vg), "?"), by_vg[vg]
+
+
+def _csvdir() -> Path:
+    return Path(settings.pokeapi_path) / "data" / "v2" / "csv"
+
+
+def ability_table() -> dict[str, dict[str, str]]:
+    """lowercase ability name -> {name, effect, details}."""
+    csvdir = _csvdir()
+    names = {r["ability_id"]: r["name"] for r in _rows(csvdir, "ability_names")
+             if r["local_language_id"] == EN}
+    return {name.lower(): {"name": name, "effect": short,
+                           "details": long if long.lower() != short.lower() else ""}
+            for name, short, long in _abilities(csvdir, names)}
+
+
+def item_table() -> dict[str, dict[str, str]]:
+    """lowercase item name -> {name, category, effect, details}, the hand-written
+    Gen 9 items included."""
+    out = {name.lower(): {"name": name, "category": category, "effect": short or flavor,
+                          "details": long if long.lower() != short.lower() else ""}
+           for name, category, short, long, flavor in _items(_csvdir())}
+    for name, effect in GEN9_ITEM_SUPPLEMENT.items():
+        out[name.lower()] = {"name": name, "category": "held-items", "effect": effect, "details": ""}
+    return out
+
+
+def learnset_table() -> dict[str, tuple[str, dict[str, list[str]]]]:
+    """lowercase Pokemon name -> (version group, {move: [how it is learned]}), under the
+    names and from the version group the learnset documents use."""
+    csvdir = _csvdir()
+    move_names = {r["move_id"]: r["name"] for r in _rows(csvdir, "move_names")
+                  if r["local_language_id"] == EN}
+    species = {r["pokemon_species_id"]: r["name"] for r in _rows(csvdir, "pokemon_species_names")
+               if r["local_language_id"] == EN}
+    display = {r["id"]: (species.get(r["species_id"], _pretty(r["identifier"]))
+                         if r["is_default"] == "1" else _pretty(r["identifier"]))
+               for r in _rows(csvdir, "pokemon")}
+    vg_ident = {r["id"]: r["identifier"] for r in _rows(csvdir, "version_groups")}
+    vg_order = {int(r["id"]): int(r["order"] or 0) for r in _rows(csvdir, "version_groups")}
+    out: dict[str, tuple[str, dict[str, list[str]]]] = {}
+    for name, group, methods in _learnsets(csvdir, move_names, display, vg_order, vg_ident):
+        moves: dict[str, list[str]] = {}
+        for method_id, label in METHOD_LABEL.items():
+            for level, move in sorted(methods.get(method_id, [])):
+                how = f"level {level}" if method_id == "1" else label
+                if how not in moves.setdefault(move, []):
+                    moves[move].append(how)
+        out[name.lower()] = (group, moves)
+    return out
+
+
 def load():
     root = Path(settings.pokeapi_path)
     csvdir = root / "data" / "v2" / "csv"
@@ -244,18 +385,9 @@ def load():
         }
 
     # ---- Ability documents ----
-    ability_prose = {r["ability_id"]: (r["short_effect"], r["effect"])
-                     for r in _rows(csvdir, "ability_prose") if r["local_language_id"] == EN}
-    for r in _rows(csvdir, "abilities"):
-        if r["is_main_series"] != "1":
-            continue
-        name = ability_names.get(r["id"])
-        if not name:
-            continue
-        short, long = ability_prose.get(r["id"], ("", ""))
-        lines = [f"{name} (ability). {_clean_prose(short)}"]
-        long = _clean_prose(long)
-        if long and long.lower() != _clean_prose(short).lower():
+    for name, short, long in _abilities(csvdir, ability_names):
+        lines = [f"{name} (ability). {short}"]
+        if long and long.lower() != short.lower():
             lines.append(f"Details: {long[:600]}")
         yield {
             "source": f"ability#{name}",
@@ -265,31 +397,9 @@ def load():
         }
 
     # ---- Item documents ----
-    item_names = {r["item_id"]: r["name"] for r in _rows(csvdir, "item_names")
-                  if r["local_language_id"] == EN}
-    item_prose = {r["item_id"]: (r["short_effect"], r["effect"])
-                  for r in _rows(csvdir, "item_prose") if r["local_language_id"] == EN}
-    item_flavor = {}
-    for r in _rows(csvdir, "item_flavor_text"):  # keep the latest version group's text
-        if r["language_id"] == EN and r["flavor_text"].strip():
-            item_flavor[r["item_id"]] = _flavor(r["flavor_text"])
-    item_cats = {r["id"]: r["identifier"] for r in _rows(csvdir, "item_categories")}
-    # bulk noise: hundreds of TMs, Dynamax crystals, sandwich ingredients, etc.
-    SKIP_CATS = {"all-machines", "tm-materials", "dynamax-crystals", "unused",
-                 "plot-advancement", "picnic", "sandwich-ingredients", "species-candies",
-                 "curry-ingredients", "baking-only", "event-items", "data-cards",
-                 "all-mail", "mulch", "dex-completion", "loot", "collectibles"}
-    for r in _rows(csvdir, "items"):
-        name = item_names.get(r["id"])
-        short, long = item_prose.get(r["id"], ("", ""))
-        flavor = item_flavor.get(r["id"], "")
-        # newer items (Heavy-Duty Boots, Booster Energy, ...) have no effect prose
-        # in the dataset; their flavor text describes the effect, so fall back to it
-        if not name or not (short or flavor) or item_cats.get(r["category_id"], "") in SKIP_CATS:
-            continue
-        lines = [f"{name} (item). {_clean_prose(short) if short else flavor}"]
-        long = _clean_prose(long)
-        if long and long.lower() != _clean_prose(short).lower():
+    for name, category, short, long, flavor in _items(csvdir):
+        lines = [f"{name} (item). {short if short else flavor}"]
+        if long and long.lower() != short.lower():
             lines.append(f"Details: {long[:600]}")
         if short and flavor:
             lines.append(f"Description: {flavor}")
@@ -297,7 +407,7 @@ def load():
             "source": f"item#{name}",
             "title": f"{name} (item)",
             "content": "\n".join(lines),
-            "metadata": {"kind": "item", "category": item_cats.get(r["category_id"], "")},
+            "metadata": {"kind": "item", "category": category},
         }
 
     # ---- Stat rankings (one per base stat + total) ----
@@ -347,22 +457,6 @@ def load():
         "metadata": {"kind": "stat_rankings", "stat": "total"},
     }
 
-    # PokeAPI's item text coverage ends before gen 9: Scarlet/Violet items exist in
-    # item_names.csv but have no English prose or flavor text at all. These are the
-    # most competitively relevant items, so their effects are transcribed by hand.
-    GEN9_ITEM_SUPPLEMENT = {
-        "Booster Energy": "Held: when the holder is a Paradox Pokemon with Protosynthesis or Quark Drive, this item is consumed to activate that ability, boosting the holder's highest stat.",
-        "Covert Cloak": "Held: protects the holder from the additional effects of damaging moves, such as flinching or stat drops.",
-        "Loaded Dice": "Held: the holder's multi-strike moves (like Bullet Seed or Icicle Spear) hit at least four times.",
-        "Clear Amulet": "Held: prevents the holder's stats from being lowered by opposing moves or abilities like Intimidate.",
-        "Mirror Herb": "Held: copies an opponent's stat increases once, boosting the holder the same way, then the item is consumed.",
-        "Ability Shield": "Held: protects the holder's ability from being changed, suppressed, or replaced.",
-        "Punching Glove": "Held: boosts the power of the holder's punching moves by 10% and removes their contact with the target.",
-        "Fairy Feather": "Held: boosts the power of the holder's Fairy-type moves by 10%.",
-        "Wellspring Mask": "Held: boosts the power of Ogerpon Wellspring Form's moves by 20%.",
-        "Hearthflame Mask": "Held: boosts the power of Ogerpon Hearthflame Form's moves by 20%.",
-        "Cornerstone Mask": "Held: boosts the power of Ogerpon Cornerstone Form's moves by 20%.",
-    }
     for name, effect in GEN9_ITEM_SUPPLEMENT.items():
         yield {
             "source": f"item#{name}",
@@ -372,27 +466,11 @@ def load():
         }
 
     # ---- Learnset documents (latest version group per Pokemon) ----
-    learn = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))  # pid -> vg -> method -> [(level, move)]
-    for r in _rows(csvdir, "pokemon_moves"):
-        mname = move_names.get(r["move_id"])
-        if mname:
-            learn[r["pokemon_id"]][int(r["version_group_id"])][r["pokemon_move_method_id"]].append(
-                (int(r["level"] or 0), mname))
-
-    METHOD_LABEL = {"1": "Level-up", "2": "Egg moves", "3": "Tutor", "4": "TM/machine"}
-    for pid, by_vg in learn.items():
-        name = pokemon_display.get(pid)
-        if not name:
-            continue
-        # newest version group (by release order) that has level-up data; sparse
-        # transfer-only groups would otherwise yield empty learnsets
-        with_levelup = [vg for vg, methods in by_vg.items() if methods.get("1")]
-        pool = with_levelup or list(by_vg)
-        vg = max(pool, key=lambda v: vg_order.get(v, 0))
-        lines = [f"{name} learnset ({vg_ident.get(str(vg), '?')}): the full movepool of "
+    for name, group, methods in _learnsets(csvdir, move_names, pokemon_display, vg_order, vg_ident):
+        lines = [f"{name} learnset ({group}): the full movepool of "
                  f"moves {name} can learn (not what it commonly uses in competitive play)."]
         for method_id, label in METHOD_LABEL.items():
-            entries = by_vg[vg].get(method_id)
+            entries = methods.get(method_id)
             if not entries:
                 continue
             if method_id == "1":
@@ -404,5 +482,5 @@ def load():
             "source": f"learnset#{name}",
             "title": f"{name} learnset",
             "content": "\n".join(lines),
-            "metadata": {"kind": "learnset", "version_group": vg_ident.get(str(vg), "?")},
+            "metadata": {"kind": "learnset", "version_group": group},
         }

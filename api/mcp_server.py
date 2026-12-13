@@ -123,6 +123,17 @@ def _move(name: str) -> tuple[str, str, str]:
     raise ToolError(f"Unknown move {name!r}." + _suggest(name, [m[0] for m in moves.values()]))
 
 
+def _entry(name: str, table: dict[str, dict[str, str]], what: str) -> dict[str, str]:
+    """An item's or an ability's record, by a name folded the way Pokemon and move
+    names are (case and accents ignored, near-miss spellings resolved)."""
+    by_fold = {_fold(k): v for k, v in table.items()}
+    for cand in (name, resolve_names(name)):
+        hit = by_fold.get(_fold(cand).strip())
+        if hit:
+            return hit
+    raise ToolError(f"Unknown {what} {name!r}." + _suggest(name, [v["name"] for v in table.values()]))
+
+
 def _type(name: str) -> str:
     t = name.strip().capitalize()
     if t not in tools.known_types():
@@ -319,13 +330,82 @@ def usage_rankings(
 @mcp.tool()
 def get_move(name: Annotated[str, Field(description="Move name, e.g. 'Make It Rain'")]) -> dict[str, Any]:
     """A move's type, damage class (physical, special or status), base power, accuracy,
-    PP and priority. For its effect text or who learns it, use search_corpus."""
+    PP and priority. For its effect text use search_corpus; for who learns it, who_learns."""
     _log("get_move", name=name)
     n, typ, cls = _move(name)
     st = tools._data()["move_stats"].get(n.lower(), {})
     return {"name": n, "type": typ, "damage_class": cls, "base_power": st.get("power"),
             "accuracy": st.get("accuracy"), "pp": st.get("pp"), "priority": st.get("priority", 0),
             "source": f"move#{n} (PokeAPI base data)"}
+
+
+@mcp.tool()
+def get_item(name: Annotated[str, Field(description="Item name, e.g. 'Choice Scarf'")]) -> dict[str, Any]:
+    """What an item does, and its category (held item, berry, medicine, ...)."""
+    _log("get_item", name=name)
+    rec = _entry(name, tools.known_items(), "item")
+    return {**{k: v for k, v in rec.items() if v},
+            "source": f"item#{rec['name']} (PokeAPI base data)"}
+
+
+@mcp.tool()
+def get_ability(name: Annotated[str, Field(description="Ability name, e.g. 'Intimidate'")]) -> dict[str, Any]:
+    """What an ability does, and every Pokemon that can have it (alternate forms such
+    as Megas included, by their own names)."""
+    _log("get_ability", name=name)
+    rec = _entry(name, tools.known_abilities(), "ability")
+    holders = sorted(m["name"] for m in tools.known_pokemon().values() if rec["name"] in m["abilities"])
+    return {**{k: v for k, v in rec.items() if v}, "pokemon_count": len(holders),
+            "pokemon": holders, "source": f"ability#{rec['name']} (PokeAPI base data)"}
+
+
+def _learnset(pokemon: str) -> tuple[str, str, dict[str, list[str]]]:
+    """(the Pokemon's name, the games its learnset is from, {move: [how]})."""
+    name = _mon(pokemon)["name"]
+    hit = tools.learnsets().get(name.lower())
+    if not hit:
+        raise ToolError(f"There is no learnset on record for {name}.")
+    return name, hit[0], hit[1]
+
+
+@mcp.tool()
+def can_learn(
+    pokemon: Annotated[str, Field(description="Pokemon name")],
+    move: Annotated[str, Field(description="Move name")],
+) -> dict[str, Any]:
+    """Whether a Pokemon can learn a move, and how (the level, TM/machine, egg move or
+    tutor). Read from the most recent games the Pokemon has a learnset in, which `games`
+    names; a move it could only learn in older games counts as no."""
+    _log("can_learn", pokemon=pokemon, move=move)
+    name, games, moves = _learnset(pokemon)
+    n = _move(move)[0]
+    how = moves.get(n, [])
+    return {"pokemon": name, "move": n, "can_learn": bool(how), "how": how, "games": games,
+            "source": f"learnset#{name} (PokeAPI base data)"}
+
+
+@mcp.tool()
+def who_learns(
+    move: Annotated[str, Field(description="Move name, e.g. 'Stealth Rock'")],
+    types: Annotated[list[str], Field(description="Only Pokemon that have ALL of these types. Empty = any.")] = [],
+    base_forms_only: Annotated[bool, Field(description="True = skip Megas, regional and other alternate forms.")] = True,
+    limit: Annotated[int, Field(description="How many to list; total_matches always counts all of them.")] = 60,
+) -> dict[str, Any]:
+    """Every Pokemon that can learn a move, counted exactly, optionally only those of
+    given types ('which Steel types learn Stealth Rock'). Each Pokemon is read from the
+    most recent games it has a learnset in."""
+    _log("who_learns", move=move, types=types, base_forms_only=base_forms_only, limit=limit)
+    n = _move(move)[0]
+    want = [_type(t) for t in types if t.strip()]
+    sets = tools.learnsets()
+    hits = sorted(m["name"] for m in tools.known_pokemon().values()
+                  if not (base_forms_only and not m["default"])
+                  and all(t in m["types"] for t in want)
+                  and n in sets.get(m["name"].lower(), ("", {}))[1])
+    return {"move": n, "total_matches": len(hits), "matches": hits[:limit or 60],
+            "listed": min(len(hits), limit or 60),
+            "scope": "base forms only" if base_forms_only else "all forms",
+            "source": "tool#who_learns (PokeAPI base data)"}
 
 
 # ============================================================

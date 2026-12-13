@@ -136,6 +136,30 @@ def known_moves() -> dict:
     return _data()["moves"]
 
 
+# ---- exact records behind the lookup tools (corpora/pokeapi.py; read on first use) ----
+
+@lru_cache(maxsize=1)
+def known_items() -> dict[str, dict[str, str]]:
+    """lowercase item name -> {name, category, effect, details}."""
+    from corpora import pokeapi
+    return pokeapi.item_table()
+
+
+@lru_cache(maxsize=1)
+def known_abilities() -> dict[str, dict[str, str]]:
+    """lowercase ability name -> {name, effect, details}."""
+    from corpora import pokeapi
+    return pokeapi.ability_table()
+
+
+@lru_cache(maxsize=1)
+def learnsets() -> dict[str, tuple[str, dict[str, list[str]]]]:
+    """lowercase Pokemon name -> (the games its learnset is from, {move: [how it is
+    learned]}). About 640,000 rows to read, once, a second or two."""
+    from corpora import pokeapi
+    return pokeapi.learnset_table()
+
+
 # Abilities that negate or absorb an attacking type; the type chart alone
 # misses these (Bronzong shrugs off Earthquake via Levitate).
 ABILITY_IMMUNITIES = {
