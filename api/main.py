@@ -75,7 +75,7 @@ class AskRequest(BaseModel):
     # follow-up into a standalone question before routing. This keeps /ask usable
     # as a pure knowledge tool by frontends that own their own conversation state.
     history: list[Turn] = []
-    # Who is asking, when it is not a person at the page: "test", "airi", a script's
+    # Who is asking, when it is not a person at the page: "test", "caster", a script's
     # name. Only recorded in the question log, so that such calls can be told apart.
     tag: str | None = None
 
@@ -131,7 +131,7 @@ async def health() -> JSONResponse:
 async def retrieve(req: AskRequest):
     """Passages only, no generation — for clients that narrate themselves.
 
-    An external character (an AIRI commentator, an agent) already owns a voice;
+    An external character (a commentator, an agent) already owns a voice;
     piping /ask's Gemma narration through it would be a second LLM fighting the
     first. This returns the same routed passages and tool outputs as /ask, plus
     the gate verdict, and skips the slow part: tool questions come back in
