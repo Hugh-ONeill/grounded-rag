@@ -416,6 +416,53 @@ handful of passages it retrieved. With multi-step questions sent to the tool-cal
 | Two-hop | 0/11 | 11/11 (paraphrases 29/30) |
 | Count / filter | 0/12 | 12/12 (paraphrases 36/36) |
 
+The questions above were all written by us or by a model, so they show how the system
+does on what we thought to ask. `python -m eval.fetch_real` samples questions people
+really asked (845 titles from PokemonDB's question board and the Pokemon tags of Stack
+Exchange's gaming site, each read the way its owner permits), `eval/qtypes.py` sorts
+them by kind with one constrained model call each, and `python -m eval.run_real` takes
+them down the `/ask` path. They have no gold, so the table says what happened to them,
+not what was right:
+
+| Kind of question | Real questions | Share | Share of the gold | Answered |
+|---|---|---|---|---|
+| Playing the games: where, how to catch or evolve, shiny odds | 205 | 24% | 0% | 67 |
+| How a move, ability or item works | 150 | 18% | 9% | 100 |
+| Other games and products | 120 | 14% | 3% | 13 |
+| Lore and trivia | 93 | 11% | 1% | 23 |
+| A stored fact about one Pokemon, move or item | 67 | 8% | 14% | 36 |
+| Lists and counts over every Pokemon | 44 | 5% | 16% | 17 |
+| What to run on a Pokemon | 41 | 5% | 6% | 18 |
+| Usage | 39 | 5% | 13% | 10 |
+| Teams and counters | 27 | 3% | 13% | 2 |
+| Strategy | 26 | 3% | 1% | 2 |
+| Learnsets | 17 | 2% | 2% | 11 |
+| Type matchups and calculations | 2 | 0.2% | 23% | 1 |
+
+Thirteen more could not be answered from their title alone, and one timed out. "Answered"
+is an answer that commits to something: 303 of 844, against 511 refusals and 30 answers
+that refuse in other words. What the gold could not have shown:
+
+- **The mix.** Nearly a quarter of the gold is calculator questions and two of these
+  844 are; the deterministic tools took three. These two boards lean toward people
+  playing the games, and the forums where competitive players ask turn scripts away, so
+  the true mix lies somewhere between. Even so, 160 of these are about battling and 47 of
+  those about doubles, which the corpus holds nothing on. A question that wants usage,
+  sets or teams for a format the corpus lacks is now refused before retrieval, with the
+  formats it does cover named: 34 of the 844, two of which had been answered from Gen 9
+  OU data.
+- **What refusing costs.** A third of all questions (283) were retried through the
+  tool-calling agent after the narrator refused, and those retries took half of all the
+  time spent. They produced 54 answers.
+- **How answers fail.** Read by hand, a wrong answer here is seldom unsupported. It rests
+  on a passage about a neighboring thing and answers a question nobody asked: "Can we
+  get normal Gible in Black 2?" was answered "Yes, ... the player can obtain a Shiny
+  Gible". The gate scores whether a passage is about the question, and the checks score
+  whether the answer follows from its passage. Nothing yet scores whether the answer is
+  to the question.
+
+The sample is other people's writing and is not in the repo; `fetch_real` rebuilds one.
+
 ## Corpora
 
 The engine is corpus-agnostic via a small [`CorpusLoader`](api/corpora/base.py) interface,
@@ -577,5 +624,6 @@ pyright                         # type check (pyrightconfig.json); 0 errors
 - [x] MCP server: 23 typed tools at `/mcp` and over stdio, names validated server-side
 - [x] Multi-step questions in `/ask`: a tool-calling agent gathers, the narrator answers
 - [x] Router-versus-agent comparison on the gold set and on unread multi-step paraphrases
-- [ ] Per-sentence check that a cited passage supports its sentence
-- [ ] A log of real questions, to measure coverage instead of assuming it
+- [x] Per-sentence check that a cited passage supports its sentence (`api/verify.py`, shown after the answer)
+- [x] A log of real questions (`api/asklog.py`) and a sample of ones real people asked, by kind
+- [ ] A check that an answer is to the question asked, not to a neighboring one
