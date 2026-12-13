@@ -185,10 +185,15 @@ def _record(m: dict[str, Any]) -> dict[str, Any]:
 
 @mcp.tool()
 def get_pokemon(name: Annotated[str, Field(description="Pokemon name, e.g. 'Great Tusk'")]) -> dict[str, Any]:
-    """One Pokemon's types, base stats, abilities and weight."""
+    """One Pokemon's types, base stats, abilities and weight, and the attacking types
+    its typing is weak to, resists and is immune to."""
     _log("get_pokemon", name=name)
     rec = _record(_mon(name))
-    return {**rec, "source": f"pokedex#{rec['name']} (PokeAPI base data)"}
+    # the matchups ride along because the usual next question about a Pokemon just
+    # looked up is what hits it: a two-hop that stopped here ("does X's top counter
+    # resist Moonblast?") left the narrator holding its types and no type chart
+    return {**rec, **tools.type_profile(rec["types"]),
+            "source": f"pokedex#{rec['name']} (PokeAPI base data)"}
 
 
 @mcp.tool()

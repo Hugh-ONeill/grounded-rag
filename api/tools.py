@@ -200,6 +200,25 @@ def type_matchup(attacking_type: str, defender: str, via_move: str | None = None
         + _corpus_docs(supports)
 
 
+def type_profile(def_types: list[str]) -> dict[str, list[str]]:
+    """What a typing is weak to, resists and is immune to, by attacking type, from the
+    type chart alone (abilities are not considered). A double weakness or resistance
+    carries its multiplier: "Grass (0.25x)"."""
+    d = _data()
+    out: dict[str, list[str]] = {"weak_to": [], "resists": [], "immune_to": []}
+    for att in d["types"]:
+        mult = 1.0
+        for t in def_types:
+            mult *= d["chart"].get((att, t), 1.0)
+        if mult == 0:
+            out["immune_to"].append(att)
+        elif mult > 1:
+            out["weak_to"].append(att if mult == 2 else f"{att} ({mult:g}x)")
+        elif mult < 1:
+            out["resists"].append(att if mult == 0.5 else f"{att} ({mult:g}x)")
+    return out
+
+
 def defensive_profile(defender: str) -> list[dict]:
     """What is super effective / resisted / immune against a Pokemon or type."""
     d = _data()

@@ -145,6 +145,15 @@ def test_search_tools_carry_the_router_tools_sources() -> None:
     assert m.get_pokemon("Scizor")["source"].startswith("pokedex#Scizor ")
 
 
+def test_get_pokemon_carries_its_type_matchups() -> None:
+    v = m.get_pokemon("Venusaur")
+    assert set(v["weak_to"]) == {"Fire", "Flying", "Ice", "Psychic"}
+    assert set(v["resists"]) == {"Water", "Electric", "Grass (0.25x)", "Fighting", "Fairy"}
+    assert v["immune_to"] == []
+    g = m.get_pokemon("Garchomp")
+    assert set(g["weak_to"]) == {"Ice (4x)", "Dragon", "Fairy"} and g["immune_to"] == ["Electric"]
+
+
 def test_monotype_ranking_keeps_to_the_commonly_used() -> None:
     """Every ranked Pokemon is on at least tools.MONO_USAGE_FLOOR percent of the type's
     teams (each type has 13 or more above it today), and a rarer one is only ever named
